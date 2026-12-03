@@ -2,20 +2,25 @@ import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta } from "./
 
 // api/bot-consulta.js — Respuestas del bot de WhatsApp (ManyChat) de Dr.iPhone.
 //
-// ManyChat hace POST con { "q": "<mensaje del cliente>" } y usa de la respuesta:
+// ManyChat hace POST con el contacto completo ("Full Contact Data") o con
+// { "q": "<mensaje del cliente>", ... }, y usa de la respuesta:
 //   respuesta -> texto para mandar al cliente
 //   tipo      -> saludo | humano | comprar | canje | canje_recibido | pase_informacion |
 //                pago | dolar | ubicacion | horario | garantia | producto |
-//                sin_resultado | cierre
+//                sin_resultado | cierre | web_turno
+//
+// web_turno: el cliente llegó desde un botón de WhatsApp de la web; se le ofrece el
+// turno y, si responde que sí, el próximo mensaje manda el link.
 //
 // ManyChat también manda prev con el tipo anterior: si era "canje", el mensaje actual
 // son los datos del equipo del cliente.
 //   deriva    -> "si" cuando hay que asignarle la charla a JC
 //   abierto   -> "si" | "no", según el horario del local
-//   enviar    -> "no" cuando no hay que mandar nada (foto, audio o mensaje repetido)
+//   enviar    -> "no" cuando no hay que mandar nada (foto, audio, mensaje repetido,
+//                solo emojis o un agradecimiento como "gracias" u "ok"): cada mensaje
+//                que manda el bot se paga a Meta.
 //   modelo    -> contexto del último producto consultado (ManyChat lo devuelve en "modelo")
-//   menu      -> "si": botones Productos nuevos / iPhone usados / Plan canje
-//                "categorias": botones iPhone / iPad / Mac / Apple Watch / AirPods / Samsung
+//   menu      -> siempre "no": los modelos se ven en la web en vez de en botones
 //   ultimo    -> el mensaje actual (ManyChat lo devuelve en "ultimo" para detectar repetidos)
 //
 // Solo informa precio público en USD. Nunca lee ni devuelve precios de reventa,
@@ -23,8 +28,13 @@ import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta } from "./
 
 const WEB = "www.iphoneneuquen.com";
 const AVISO_PERSONA = "Si preferís, escribí *persona* y te atiende alguien del equipo.";
-const MAX_LINEAS = 8;
-const OPCIONES_MENU = `Elegí *Productos nuevos*, *iPhone usados* o *Plan canje*, o escribime directamente qué buscás.\n\n${AVISO_PERSONA}`;
+const MAX_LINEAS = 5;
+// En vez de listar modelos en el chat, se manda a la web, que siempre está actualizada.
+const VER_WEB = `Todo el stock actualizado, con precios y fotos, está en la web:
+• Nuevos: www.iphoneneuquen.com/nuevos
+• Usados: www.iphoneneuquen.com/usados
+
+Cuando elijas, tocá *Consultar por WhatsApp* en el equipo o escribime el modelo (por ejemplo *iPhone 17 256GB*). Si ya sabés lo que querés, escribí *turno*.`;
 const TIMBRE = "Tocá el timbre negro por favor, ya te van a atender.";
 
 // El id del contacto va en el link para que Calendly lo devuelva al sacar el turno
@@ -90,13 +100,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const campo = (nombre) => limpiarCampo(req.body?.[nombre] ?? req.query?.[nombre]);
-  const q = campo("q").slice(0, 300);
-  const previo = campo("prev");
-  const ultimo = campo("ultimo");
-  const modeloPrevio = campo("modelo");
-  const contacto = campo("id").match(/^\d+$/)?.[0] || "";
-  const telefono = normalizarTelefono(campo("tel"));
+  const { q: qCrudo, prev: previo, ultimo, modelo: modeloPrevio, id, tel } = leerEntrada(req);
+  const q = qCrudo.slice(0, 300);
+  const contacto = id.match(/^\d+$/)?.[0] || "";
+  const telefono = normalizarTelefono(tel);
 
   try {
     const { registro, ...respuesta } = await responder(q, new Date(), previo, { ultimo, modelo: modeloPrevio, contacto });
@@ -118,6 +125,42 @@ export default async function handler(req, res) {
   }
 }
 
+// Acepta dos formatos:
+// 1) "Full Contact Data" de ManyChat (recomendado): ManyChat arma el JSON del contacto
+//    completo y bien escapado, con last_input_text y los campos bot_* en custom_fields.
+//    Así un mensaje con comillas o saltos de línea ya no rompe la consulta.
+// 2) El formato viejo { q, prev, ultimo, modelo, id, tel }, armado a mano en ManyChat.
+export function leerEntrada(req) {
+  let body = req.body ?? {};
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch { body = {}; }
+  }
+  const query = req.query ?? {};
+  const cf = normalizarCustomFields(body.custom_fields);
+  const viejo = (nombre) => limpiarCampo(body[nombre] ?? query[nombre]);
+  const deContacto = (valor) => limpiarCampo(valor);
+  const esContacto = body.custom_fields !== undefined || body.last_input_text !== undefined;
+  if (!esContacto) {
+    return { q: viejo("q"), prev: viejo("prev"), ultimo: viejo("ultimo"), modelo: viejo("modelo"), id: viejo("id"), tel: viejo("tel") };
+  }
+  return {
+    q: deContacto(body.last_input_text),
+    prev: deContacto(cf.bot_tipo),
+    ultimo: deContacto(cf.bot_ultimo),
+    modelo: deContacto(cf.bot_modelo),
+    id: deContacto(body.id),
+    tel: deContacto(body.whatsapp_phone ?? body.phone ?? cf.bot_tel),
+  };
+}
+
+// ManyChat puede mandar custom_fields como objeto { nombre: valor } o como lista
+// [{ name, value }]. Se devuelven siempre como objeto.
+function normalizarCustomFields(cf) {
+  if (!cf) return {};
+  if (Array.isArray(cf)) return Object.fromEntries(cf.map((c) => [c?.name, c?.value]));
+  return cf;
+}
+
 // ManyChat deja el texto "{{campo}}" cuando el campo está vacío.
 function limpiarCampo(valor) {
   const texto = String(valor ?? "").trim();
@@ -129,7 +172,8 @@ export async function responder(q, ahora = new Date(), previo = "", extra = {}) 
   return {
     ...r,
     enviar: r.enviar || "si",
-    menu: r.menu || (r.enviar !== "no" && (r.tipo === "saludo" || (r.tipo === "sin_resultado" && !r.registro)) ? "si" : "no"),
+    // Ya no se mandan los menús de botones: el cliente va a la web a ver los modelos.
+    menu: r.menu || "no",
     modelo: r.modelo || extra.modelo || "-",
     ultimo: q,
   };
@@ -145,12 +189,30 @@ async function responderSinContexto(q, ahora, previo, extra) {
     return { ...salida(previo || "sin_texto", "", abierto), enviar: "no" };
   }
 
+  // Solo emojis o signos ("👍", "🙏", "!!"): no se contesta. Cada mensaje del bot se paga.
+  if (!/[a-z0-9]/.test(texto)) {
+    return { ...salida(previo || "sin_texto", "", abierto), enviar: "no" };
+  }
+
   if (texto.length <= 60 && /\b(llegue|ya llegue|ya estoy|estoy abajo|abajo|estoy afuera|aca afuera|afuera|en la puerta|estoy aca|aca estoy|estoy en el local|estoy en la oficina)\b/.test(texto)) {
     return salida("llegada", TIMBRE, abierto);
   }
 
   if (/\b(person\w*|perosna|presona|pesona|humano|humana|asesor\w*|vendedor\w*|operador\w*|juan|atienda|atiende alguien|hablar con alguien|hablo con|sos (un )?bot|sos juan|atendiendo vos)\b/.test(texto)) {
     return salida("humano", mensajeDerivacion(abierto, "Te paso con una persona del equipo."), abierto, true);
+  }
+
+  // Mensaje armado por los botones de WhatsApp de la web: se ofrece directo el turno.
+  const deWeb = mensajeDeWeb(texto);
+  if (deWeb) return responderDesdeWeb(deWeb, abierto);
+
+  // Después de ofrecerle el turno: si dice que sí, se manda el link. Si escribe otra
+  // cosa, se analiza el mensaje normalmente.
+  if (previo === "web_turno" && esAfirmativo(texto)) {
+    return salida("comprar", `${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
+  }
+  if (previo === "web_turno" && esNegativo(texto)) {
+    return { ...salida("cierre", "", abierto), enviar: "no" };
   }
 
   // Si el mensaje anterior pidió los datos del canje, este mensaje son esos datos.
@@ -219,15 +281,17 @@ async function responderSinContexto(q, ahora, previo, extra) {
   if (/\b(menu|opciones|ayuda|empezar|inicio)\b/.test(texto)) return salida("saludo", saludo(), abierto);
 
   if (!consulta.hayPedido) {
-    if (/\b(gracias|genial|perfecto|dale|ok|okey)\b/.test(texto)) {
-      return salida("cierre", "¡De nada! Si necesitás algo más, escribime.", abierto);
+    // Agradecimientos y confirmaciones cortas ("gracias", "ok", "dale", "listo"): no se
+    // contesta, para no gastar mensajes en un "¡De nada!".
+    if (esSoloCierre(texto)) {
+      return { ...salida("cierre", "", abierto), enviar: "no" };
     }
     if (/\b(hol+a+s?|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hey|que tal|como va|como andas|como estas|como esta|todo bien|una consulta|consulta|consultita|consultar|amigo|amiga|querido|querida|estas)\b/.test(texto)) {
       return salida("saludo", saludo(), abierto);
     }
     return salida(
       "sin_resultado",
-      `No te entendí bien. ¿Qué estás buscando?\n\n${OPCIONES_MENU}`,
+      `No te entendí bien. ${VER_WEB}\n\n${AVISO_PERSONA}`,
       abierto,
     );
   }
@@ -235,11 +299,8 @@ async function responderSinContexto(q, ahora, previo, extra) {
   // "Productos nuevos" o "iPhone nuevo" sin modelo (o el botón del menú): se pregunta cuál.
   if (!consulta.iphone && !consulta.categoria && !consulta.pideUsados && !consulta.bateria
     && !consulta.capacidad && !consulta.color && (consulta.pideNuevos || consulta.pideIphone)) {
-    const mensaje = consulta.pideIphone
-      ? "¡Dale! ¿Qué modelo buscás? Por ejemplo: *iPhone 17 Pro 256GB*."
-      : "¡Dale! ¿Qué producto buscás? Tenemos iPhone, iPad, Mac, Apple Watch, AirPods y Samsung. Escribime el modelo, por ejemplo: *iPhone 17 Pro 256GB* o *Apple Watch Series 11*.";
-    // Sin modelo ni categoría: ManyChat muestra los botones de categorías.
-    return { ...salida("pide_modelo", mensaje, abierto), menu: consulta.pideIphone ? "no" : "categorias" };
+    // Sin modelo ni categoría: en vez de listar todo, se manda a la web.
+    return salida("pide_modelo", `¡Dale! ${VER_WEB}`, abierto);
   }
 
   const { nuevos, usados } = await leerStock();
@@ -247,12 +308,76 @@ async function responderSinContexto(q, ahora, previo, extra) {
   return { ...resultado, modelo: contextoDe(consulta), registro: datosProducto(consulta, resultado) };
 }
 
+// El mensaje es solo un agradecimiento o una confirmación ("gracias!", "ok dale",
+// "perfecto muchas gracias", "👍 listo"): todas sus palabras son de cierre.
+const PALABRAS_CIERRE = new Set([
+  "gracias", "graciass", "gracia", "grax", "muchas", "mil", "genial", "perfecto", "perfecta", "dale",
+  "ok", "okey", "oka", "okk", "listo", "lista", "joya", "barbaro", "buenisimo", "buenisima", "excelente",
+  "de", "nada", "entendido", "entiendo", "bueno", "buena", "chau", "saludos", "abrazo", "igualmente",
+  "vos", "tambien", "re", "bien", "jaja", "jajaja", "ah", "aa", "oh", "va", "vale", "ya", "esta",
+]);
+function esSoloCierre(texto) {
+  const palabras = texto.split(" ").filter((p) => /[a-z0-9]/.test(p));
+  if (!palabras.length || palabras.length > 6) return false;
+  if (!palabras.some((p) => /^(gracias|graciass|gracia|grax|genial|perfect[oa]|dale|ok|okey|oka|okk|list[oa]|joya|barbaro|buenisim[oa]|excelente|entendido|chau|saludos)$/.test(p))) return false;
+  return palabras.every((p) => PALABRAS_CIERRE.has(p));
+}
+
+const AFIRMATIVO = /^(si+|sii+|s|dale|ok|okey|oka|bueno|claro|obvio|de una|si dale|dale si|si por favor|si porfa|porfa|quiero|si quiero|quiero turno|turno|un turno|sacar turno|si gracias|perfecto|genial|joya|me sirve|va)( (dale|gracias|porfa|por favor|quiero|claro))*$/;
+function esAfirmativo(texto) {
+  return AFIRMATIVO.test(texto.replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim());
+}
+function esNegativo(texto) {
+  return /^(no+|nop|no gracias|no por ahora|por ahora no|todavia no|solo consultaba|solo queria saber|era solo una consulta|no por el momento)( gracias)?$/.test(texto.replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim());
+}
+
+// "Hola Dr.iPhone! 👋 Me interesa el 17 256GB BLACK. ¿Está disponible?" (botones de la
+// web, nuevos y usados) o "Hola Dr.iPhone! Quiero consultar." (botón general).
+export function mensajeDeWeb(texto) {
+  if (!/^hola dr ?iphone\b/.test(texto)) return null;
+  const m = texto.match(/me interesa (?:el |la )?(.+?)(?: esta disponible|$)/);
+  if (m) return { producto: m[1].replace(/[^a-z0-9% ]/g, " ").replace(/\s+/g, " ").trim(), usado: /\bbateria\b/.test(m[1]) };
+  if (/quiero consultar/.test(texto)) return { producto: "", usado: /\busad/.test(texto) };
+  return null;
+}
+
+async function responderDesdeWeb(web, abierto) {
+  const pregunta = "¿Querés sacar un turno para venir a buscarlo? Respondé *sí* y te paso el link. Si tenés otra consulta, escribila.";
+  if (!web.producto) {
+    return salida("web_turno", `¡Hola! Gracias por escribirnos desde la web 👋\n\n¿Querés sacar un turno para venir al local? Respondé *sí* y te paso el link. Si tenés una consulta, escribila.`, abierto);
+  }
+  let consulta = interpretarProducto(web.producto);
+  if (web.usado) consulta = { ...consulta, pideUsados: true, pideNuevos: false };
+  else consulta = { ...consulta, pideNuevos: !consulta.categoria ? true : consulta.pideNuevos };
+  const nombre = [nombreConsulta(consulta), consulta.capacidad?.toUpperCase()].filter(Boolean).join(" ");
+  try {
+    const { nuevos, usados } = await leerStock();
+    const [tipo, texto] = respuestaProducto(consulta, nuevos, usados);
+    const exacto = tipo === "producto" && !texto.startsWith("De ");
+    if (!exacto) {
+      return {
+        ...salida("sin_resultado", `¡Hola! Ese equipo justo se vendió y ya no lo tenemos 😕\n\n${VER_WEB}\n\n${AVISO_PERSONA}`, abierto),
+        modelo: contextoDe(consulta),
+        registro: { modelo: nombre, stock: "No" },
+      };
+    }
+    return {
+      ...salida("web_turno", `¡Hola! Sí, el ${nombre} está disponible ✅\n\n${pregunta}`, abierto),
+      modelo: contextoDe(consulta),
+      registro: { modelo: nombre, stock: "Sí" },
+    };
+  } catch (e) {
+    console.error("bot-consulta web stock error:", e);
+    return { ...salida("web_turno", `¡Hola! Gracias por escribirnos desde la web 👋\n\n${pregunta}`, abierto), modelo: contextoDe(consulta) };
+  }
+}
+
 function salida(tipo, respuesta, abierto = false, deriva = false) {
   return { respuesta, tipo, deriva: deriva ? "si" : "no", abierto: abierto ? "si" : "no" };
 }
 
 function saludo() {
-  return `¡Hola! Soy el asistente virtual de Dr.iPhone. ¿Qué estás buscando?\n\n${OPCIONES_MENU}`;
+  return `¡Hola! Soy el asistente virtual de Dr.iPhone 👋\n\n${VER_WEB}\n\nPara canje escribí *canje*. ${AVISO_PERSONA}`;
 }
 
 function esConsultaCanje(texto) {
@@ -423,6 +548,11 @@ function respuestaProducto(consulta, nuevos, usados) {
     && coincideBateria(f, consulta));
   const disponiblesExactos = conTodo.filter((f) => f.disponible);
   const nombre = nombreConsulta(consulta);
+
+  // Consulta general ("usados", "Samsung", "iPad") con muchas opciones: a la web.
+  if (!consulta.iphone && disponiblesExactos.length > MAX_LINEAS) {
+    return ["producto", `Tenemos ${disponiblesExactos.length} opciones de ${nombre} disponibles. ${VER_WEB}`];
+  }
 
   if (disponiblesExactos.length) {
     return ["producto", armarLista(disponiblesExactos)];
