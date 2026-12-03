@@ -758,6 +758,7 @@ const MOTIVOS = {
   llegada: "Llegada al local",
   pide_modelo: "Consulta de producto",
   reparacion: "Reparación",
+  web_turno: "Viene de la web",
 };
 
 // Si pidió un producto que no está (o no en esa variante), etiqueta "Avisar" y guarda qué buscó.
@@ -794,7 +795,7 @@ async function registrarConsulta(respuesta, registro, mensaje) {
 async function escribirRegistro(respuesta, registro, mensaje) {
   const noEntendido = respuesta.tipo === "sin_resultado" && !registro && respuesta.enviar !== "no";
   const motivo = respuesta.enviar === "no"
-    ? "Sin texto o repetido"
+    ? (respuesta.tipo === "cierre" ? "Agradecimiento (sin respuesta)" : "Sin texto o repetido")
     : noEntendido ? "No entendido" : MOTIVOS[respuesta.tipo] || "Otro";
   const fila = [
     ...fechaHoraArgentina(new Date()),
