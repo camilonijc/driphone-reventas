@@ -194,8 +194,12 @@ async function responderSinContexto(q, ahora, previo, extra) {
     return { ...salida(previo || "sin_texto", "", abierto), enviar: "no" };
   }
 
-  if (texto.length <= 60 && /\b(llegue|ya llegue|ya estoy|estoy abajo|abajo|estoy afuera|aca afuera|afuera|en la puerta|estoy aca|aca estoy|estoy en el local|estoy en la oficina)\b/.test(texto)) {
+  if (texto.length <= 60 && /\b(llegue|ya llegue|ya estoy|estoy abajo|abajo|estoy afuera|estoy a fuera|aca afuera|afuera|a fuera|en la puerta|estoy aca|aca estoy|estoy en el local|estoy en la oficina)\b/.test(texto)) {
     return salida("llegada", TIMBRE, abierto);
+  }
+
+  if (texto.length <= 60 && /\b(voy desde|voy para (alla|ahi)|voy en camino|en camino|ya salgo|salgo para|estoy yendo|estoy llegando|llego en|llegando)\b/.test(texto)) {
+    return salida("llegada", "¡Te esperamos! Cuando llegues, tocá el timbre negro.", abierto);
   }
 
   if (/\b(person\w*|perosna|presona|pesona|humano|humana|asesor\w*|vendedor\w*|operador\w*|juan|atienda|atiende alguien|hablar con alguien|hablo con|sos (un )?bot|sos juan|atendiendo vos)\b/.test(texto)) {
@@ -288,6 +292,9 @@ async function responderSinContexto(q, ahora, previo, extra) {
     }
     if (/\b(hol+a+s?|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hey|que tal|como va|como andas|como estas|como esta|todo bien|una consulta|consulta|consultita|consultar|amigo|amiga|querido|querida|estas)\b/.test(texto)) {
       return salida("saludo", saludo(), abierto);
+    }
+    if (/\b(precio|precios|lista|catalogo|que tenes|que tienen|que hay|que modelos)\b/.test(texto)) {
+      return salida("pide_modelo", `¡Dale! ${VER_WEB}`, abierto);
     }
     return salida(
       "sin_resultado",
@@ -382,7 +389,7 @@ function saludo() {
 
 function esConsultaCanje(texto) {
   if (/\b(dolar|tipo de cambio)\b/.test(texto)) return false;
-  if (/\b(canje|canjes|canjear|canjeo|canjean|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(das|dan|pagas|pagan|tomas|toman|ofreces|ofrecen)|cuanto vale mi|cuanto sale mi)\b/.test(texto)) return true;
+  if (/\b(canje|canjes|canjear|canjeo|canjean|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(lo )?(das|dan|pagas|pagan|tomas|toman|tomarias|tomarian|ofreces|ofrecen|recibis|reciben|recibirias|recibirian)|en cuanto (me )?(lo )?(recib\w*|tom\w*)|cuanto vale mi|cuanto sale mi)\b/.test(texto)) return true;
   if (/\b(cotizar|cotizarme|cotizame|cotizamelo|cotizas|cotizan|cotizen|cotice)\b/.test(texto)) return true;
   return /\bcotizacion\b/.test(texto) && /\b(iphone|celu|celular|telefono|equipo|mi|usado|\d{2})\b/.test(texto);
 }
@@ -509,7 +516,8 @@ function completarConContexto(consulta, ctx, texto) {
       ? { ...consulta, iphone: ctx.i, pideUsados: true }
       : consulta;
   }
-  if (!consulta.color && !consulta.capacidad && !consulta.bateria && !(variante && ctx.i)) return consulta;
+  const preguntaColor = /\bcolor(es)?\b/.test(texto) && (ctx.i || ctx.c);
+  if (!consulta.color && !consulta.capacidad && !consulta.bateria && !(variante && ctx.i) && !preguntaColor) return consulta;
 
   let iphone = ctx.i || null;
   if (iphone && variante) {
@@ -530,7 +538,49 @@ function completarConContexto(consulta, ctx, texto) {
   };
 }
 
+// Un iPhone puntual ("tenés el 16 Pro?"): primero lo que hay en nuevo; si en nuevo no hay,
+// se ofrece el usado. Si el modelo ni figura en Stock_Web, se aclara que ya no se fabrica.
+function respuestaIphone(consulta, nuevos, usados) {
+  const nombre = nombreConsulta(consulta);
+  const delModeloN = nuevos.filter((f) => esIphone(f) && claveFila(f) === consulta.iphone);
+  const delModeloU = usados.filter((f) => claveFila(f) === consulta.iphone);
+  const coincide = (f) => coincideCapacidad(f, consulta) && coincideColor(f, consulta);
+  const nuevosExactos = delModeloN.filter((f) => f.disponible && coincide(f));
+  const nuevosOtros = delModeloN.filter((f) => f.disponible);
+  const usadosDisp = delModeloU.filter((f) => f.disponible);
+  const usadosExactos = usadosDisp.filter(coincide);
+  const seFabrica = delModeloN.length > 0;
+
+  if (nuevosExactos.length) {
+    const lista = armarLista(nuevosExactos);
+    if (!usadosDisp.length) return ["producto", lista];
+    const extra = `También tenemos ${usadosDisp.length === 1 ? "1 usado" : `${usadosDisp.length} usados`} de ese modelo: www.iphoneneuquen.com/usados`;
+    const lineas = lista.split("\n");
+    lineas.splice(lineas.length - 1, 0, extra);
+    return ["producto", lineas.join("\n")];
+  }
+  if (usadosDisp.length) {
+    const intro = nuevosOtros.length
+      ? `En nuevo no tengo ${nombre} con esas características.`
+      : seFabrica
+        ? `En nuevo no tenemos ${nombre} disponible ahora.`
+        : `El ${nombre} ya no se fabrica, así que nuevo no lo tenemos.`;
+    const lista = usadosExactos.length ? usadosExactos : usadosDisp;
+    return ["producto", `${intro} Pero sí tenemos usado:\n\n${armarLista(nuevosOtros.length ? [...nuevosOtros, ...lista] : lista)}`];
+  }
+  if (nuevosOtros.length) {
+    return ["producto", `De ${nombre} con esas características no tengo disponible ahora, pero sí esto:\n\n${armarLista(nuevosOtros)}`];
+  }
+  const intro = seFabrica
+    ? `Por ahora no tenemos ${nombre}, ni nuevo ni usado.`
+    : `El ${nombre} ya no se fabrica, así que nuevo no lo tenemos, y usado tampoco hay ahora.`;
+  return ["sin_resultado", `${intro} Entran usados todas las semanas: mirá www.iphoneneuquen.com/usados.\n\n${AVISO_PERSONA}`];
+}
+
 function respuestaProducto(consulta, nuevos, usados) {
+  if (consulta.iphone && !consulta.pideUsados && !consulta.bateria && !consulta.pideNuevos) {
+    return respuestaIphone(consulta, nuevos, usados);
+  }
   let candidatosNuevos = consulta.pideUsados || consulta.bateria ? [] : nuevos;
   let candidatosUsados = consulta.pideNuevos || consulta.categoria ? [] : usados;
 
@@ -576,6 +626,7 @@ function datosProducto(consulta, resultado) {
   let stock = "Sí";
   if (resultado.tipo !== "producto") stock = "No";
   else if (resultado.respuesta.startsWith("De ")) stock = "Parcial";
+  else if (/^(En nuevo|El iPhone .* ya no se fabrica)/.test(resultado.respuesta)) stock = "Solo usado";
   return { modelo, stock };
 }
 
