@@ -220,8 +220,14 @@ async function responderSinContexto(q, ahora, previo, extra) {
   }
 
   // Si el mensaje anterior pidió los datos del canje, este mensaje son esos datos.
-  if (previo === "canje" || texto === "canje recibido") {
-    return salida("canje_recibido", mensajeCanjeRecibido(abierto), abierto, true);
+  // Después de pedirle los datos del canje: si se reconoce el modelo, se guardan los datos
+  // para cotizar; si no, se le vuelve a mostrar el formato una sola vez.
+  if (previo === "canje" || previo === "canje_reintento" || texto === "canje recibido") {
+    const datos = datosCanje(texto);
+    if (!datos.modelo && previo === "canje") {
+      return salida("canje_reintento", `No llegué a ver el modelo 🙏 ${FORMATO_CANJE}`, abierto);
+    }
+    return { ...salida("canje_recibido", mensajeCanjeRecibido(abierto, datos), abierto, true), registro: registroCanje(datos, q, extra.contacto) };
   }
 
   if (/\b(pase de (informacion|datos)|pasar (la )?(informacion|info|datos)|pasen (la )?(informacion|info|datos))\b/.test(texto)) {
@@ -231,11 +237,12 @@ async function responderSinContexto(q, ahora, previo, extra) {
   const esCanje = esConsultaCanje(texto);
 
   if (esCanje) {
-    return salida(
-      "canje",
-      "¡Dale! Para cotizar tu equipo, pasame en un solo mensaje: modelo, capacidad, condición de batería y estado general.",
-      abierto,
-    );
+    // Si ya mandó modelo y batería en el mismo mensaje, se toman como los datos del canje.
+    const datos = datosCanje(texto);
+    if (datos.modelo && datos.bateria) {
+      return { ...salida("canje_recibido", mensajeCanjeRecibido(abierto, datos), abierto, true), registro: registroCanje(datos, q, extra.contacto) };
+    }
+    return salida("canje", `¡Dale! ${FORMATO_CANJE}`, abierto);
   }
 
   if (/\b(cambiar(le)? (la |el )?(pantalla|bateria|modulo|camara|vidrio|tapa|pin)|cambio de (pantalla|bateria|modulo|camara)|reparar|reparan|reparacion|reparaciones|arreglar|arreglan|arreglo|se (me )?rompio|service|servicio tecnico|tecnico|no carga|no prende|se mojo)\b/.test(texto)) {
@@ -389,16 +396,53 @@ function saludo() {
 
 function esConsultaCanje(texto) {
   if (/\b(dolar|tipo de cambio)\b/.test(texto)) return false;
-  if (/\b(canje|canjes|canjear|canjeo|canjean|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(lo )?(das|dan|pagas|pagan|tomas|toman|tomarias|tomarian|ofreces|ofrecen|recibis|reciben|recibirias|recibirian)|en cuanto (me )?(lo )?(recib\w*|tom\w*)|cuanto vale mi|cuanto sale mi)\b/.test(texto)) return true;
+  if (/\b(canje\w*|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(lo )?(das|dan|pagas|pagan|tomas|toman|tomarias|tomarian|ofreces|ofrecen|recibis|reciben|recibirias|recibirian)|en cuanto (me )?(lo )?(recib\w*|tom\w*)|cuanto vale mi|cuanto sale mi)\b/.test(texto)) return true;
   if (/\b(cotizar|cotizarme|cotizame|cotizamelo|cotizas|cotizan|cotizen|cotice)\b/.test(texto)) return true;
   return /\bcotizacion\b/.test(texto) && /\b(iphone|celu|celular|telefono|equipo|mi|usado|\d{2})\b/.test(texto);
 }
 
+const FORMATO_CANJE = `Para cotizar tu iPhone, copiá este mensaje, completalo y mandámelo:
+
+Modelo:
+Capacidad:
+Batería:
+Detalles o arreglos:
+Caja:
+
+Ejemplo:
+Modelo: iPhone 15 Pro
+Capacidad: 128GB
+Batería: 87%
+Detalles o arreglos: ninguno
+Caja: sí
+
+(La batería la ves en Ajustes > Batería > Estado de la batería.)`;
+
+// Lo que se pudo leer del mensaje con los datos del canje.
+function datosCanje(texto) {
+  const clave = claveIphone(texto);
+  const capacidad = extraerCapacidad(texto);
+  const m = texto.match(/bateria\s*:?\s*(?:al |de )?(\d{2,3})|(\d{2,3})\s*%/);
+  const n = m ? Number(m[1] || m[2]) : 0;
+  return {
+    modelo: clave ? nombreIphone(clave) : "",
+    capacidad: capacidad ? capacidad.toUpperCase() : "",
+    bateria: n >= 50 && n <= 100 ? n : null,
+  };
+}
+
+function registroCanje(datos, mensaje, contacto) {
+  const modelo = [datos.modelo, datos.capacidad, datos.bateria ? `${datos.bateria}%` : ""].filter(Boolean).join(" ");
+  return { modelo, stock: "", canje: true, texto: mensaje, contacto: contacto || "" };
+}
+
 // El enlace de turno de canje lo manda JC cuando el cliente acepta el valor.
-function mensajeCanjeRecibido(abierto) {
+function mensajeCanjeRecibido(abierto, datos = {}) {
+  const eq = [datos.modelo, datos.capacidad, datos.bateria ? `al ${datos.bateria}%` : ""].filter(Boolean).join(" ");
+  const que = eq ? `de tu ${eq}` : "de tu equipo";
   return abierto
-    ? "¡Gracias! Ya recibimos los datos de tu equipo. En breve te contestamos por acá con el valor de canje."
-    : "¡Gracias! Ya recibimos los datos de tu equipo. Ahora estamos cerrados: te contestamos con el valor de canje apenas abramos.";
+    ? `¡Gracias! Ya recibimos los datos ${que}. En breve te contestamos por acá con el valor de canje.`
+    : `¡Gracias! Ya recibimos los datos ${que}. Ahora estamos cerrados: te contestamos con el valor de canje apenas abramos.`;
 }
 
 function siguePersona(abierto) {
@@ -801,6 +845,7 @@ const MOTIVOS = {
   garantia: "Garantía",
   canje: "Canje",
   canje_recibido: "Datos de canje",
+  canje_reintento: "Canje",
   pase_informacion: "Pase de información",
   comprar: "Compra",
   humano: "Pide persona",
@@ -814,7 +859,7 @@ const MOTIVOS = {
 
 // Si pidió un producto que no está (o no en esa variante), etiqueta "Avisar" y guarda qué buscó.
 async function etiquetarAvisar(contacto, respuesta, registro) {
-  if (!contacto || !hayManychat() || !registro || registro.stock === "Sí") return;
+  if (!contacto || !hayManychat() || !registro || registro.canje || registro.stock === "Sí") return;
   try {
     await Promise.race([
       Promise.all([
@@ -855,7 +900,8 @@ async function escribirRegistro(respuesta, registro, mensaje) {
     registro?.stock || "",
     respuesta.deriva === "si" ? "Sí" : "No",
     respuesta.abierto === "si" ? "Abierto" : "Cerrado",
-    noEntendido ? textoSeguro(mensaje.slice(0, 120)) : "",
+    noEntendido ? textoSeguro(mensaje.slice(0, 120)) : registro?.canje ? textoSeguro(mensaje.slice(0, 300)) : "",
+    registro?.canje ? registro.contacto : "",
   ];
   const r = await fetch(process.env.BOT_LOG_URL, {
     method: "POST",
