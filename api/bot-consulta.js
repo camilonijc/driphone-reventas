@@ -297,7 +297,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
       const { modelo, stock } = datosProducto(consulta, resultado);
       if (stock === "Sí") {
         return {
-          ...salida("inmediata", `¡Sí! El ${[nombreConsulta(consulta), consulta.capacidad?.toUpperCase(), consulta.color ? titulo(consulta.color) : ""].filter(Boolean).join(" ")} está en stock, es entrega inmediata ✅\n\n¿Querés sacar un turno para venir a buscarlo? Respondé *sí* y te paso el link. Si tenés otra consulta, escribila.`, abierto),
+          ...salida("inmediata", `¡Sí! El ${[nombreConsulta(consulta), consulta.capacidad?.toUpperCase(), consulta.color ? titulo(String(consulta.color).toUpperCase()) : ""].filter(Boolean).join(" ")} está en stock, es entrega inmediata ✅\n\n¿Querés sacar un turno para venir a buscarlo? Respondé *sí* y te paso el link. Si tenés otra consulta, escribila.`, abierto),
           modelo: contextoDe(consulta),
           registro: { modelo, stock },
         };
