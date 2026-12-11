@@ -31,6 +31,8 @@ const AVISO_PERSONA = "Si preferís, escribí *persona* y te atiende alguien del
 const MAX_LINEAS = 5;
 // Pide los precios en pesos ("en pesos", "ars", "por transferencia").
 const PIDE_PESOS = /\b(pesos|ars|transferencia|transferir|transferencias|transf)\b/;
+// "¿Hay entrega inmediata?", "¿lo tenés para hoy?", "¿está en stock?".
+const PIDE_INMEDIATA = /\b(entrega inmediata|inmediat\w*|para (hoy|ya|ahora)|lo (tenes|tienen|tenés) (ya|hoy|ahora|en (el )?local)|(esta|estan|tenes|tienen|hay) (en )?stock|en mano|para retirar|retir(o|arlo|ar) (hoy|ya|ahora)|(lo )?puedo (retirar|pasar a buscar)\w*|disponible (hoy|ya|ahora))\b/;
 // Solo "pesos"/"ars" alcanza para retomar el modelo consultado antes ("¿y en pesos?").
 const PESOS_SOLO = /\b(pesos|ars)\b/;
 // En vez de listar modelos en el chat, se manda a la web, que siempre está actualizada.
@@ -217,10 +219,10 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   // Después de ofrecerle el turno: si dice que sí, se manda el link. Si escribe otra
   // cosa, se analiza el mensaje normalmente.
-  if (previo === "web_turno" && esAfirmativo(texto)) {
+  if ((previo === "web_turno" || previo === "inmediata") && esAfirmativo(texto)) {
     return salida("comprar", `${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
   }
-  if (previo === "web_turno" && esNegativo(texto)) {
+  if ((previo === "web_turno" || previo === "inmediata") && esNegativo(texto)) {
     return { ...salida("cierre", "", abierto), enviar: "no" };
   }
 
@@ -281,6 +283,28 @@ async function responderSinContexto(q, ahora, previo, extra) {
   if (PESOS_SOLO.test(texto) && !consulta.hayPedido) {
     const { cotizaciones } = await leerStock();
     return salida("pago", `¡Sí! Podés pagar en pesos, en efectivo o por transferencia.\n\n${textoCotizaciones(cotizaciones)}\n\nDecime qué modelo te interesa y te paso el precio exacto en pesos.`, abierto);
+  }
+
+  // Entrega inmediata: si el equipo pedido (o el que consultó antes) está en stock, se
+  // confirma y se ofrece el turno. Si no está, sigue la respuesta normal de producto.
+  if (PIDE_INMEDIATA.test(texto)) {
+    if (!consulta.hayPedido) {
+      return salida("pide_modelo", "¡Sí! Todo lo que tenemos en stock es entrega inmediata: lo retirás en el local con turno.\n\n¿Qué modelo te interesa? Así te confirmo si está.", abierto);
+    }
+    try {
+      const { nuevos, usados } = await leerStock();
+      const resultado = salida(...respuestaProducto(consulta, nuevos, usados));
+      const { modelo, stock } = datosProducto(consulta, resultado);
+      if (stock === "Sí") {
+        return {
+          ...salida("inmediata", `¡Sí! El ${[nombreConsulta(consulta), consulta.capacidad?.toUpperCase(), consulta.color ? titulo(consulta.color) : ""].filter(Boolean).join(" ")} está en stock, es entrega inmediata ✅\n\n¿Querés sacar un turno para venir a buscarlo? Respondé *sí* y te paso el link. Si tenés otra consulta, escribila.`, abierto),
+          modelo: contextoDe(consulta),
+          registro: { modelo, stock },
+        };
+      }
+    } catch (e) {
+      console.error("bot-consulta inmediata error:", e);
+    }
   }
 
   if (/\b(garantia|garantias)\b/.test(texto)) {
@@ -571,7 +595,7 @@ function completarConContexto(consulta, ctx, texto) {
       ? { ...consulta, iphone: ctx.i, pideUsados: true }
       : consulta;
   }
-  const preguntaColor = (/\bcolor(es)?\b/.test(texto) || PESOS_SOLO.test(texto)) && (ctx.i || ctx.c);
+  const preguntaColor = (/\bcolor(es)?\b/.test(texto) || PESOS_SOLO.test(texto) || PIDE_INMEDIATA.test(texto)) && (ctx.i || ctx.c);
   if (!consulta.color && !consulta.capacidad && !consulta.bateria && !(variante && ctx.i) && !preguntaColor) return consulta;
 
   let iphone = ctx.i || null;
@@ -914,6 +938,7 @@ const MOTIVOS = {
   pide_modelo: "Consulta de producto",
   reparacion: "Reparación",
   web_turno: "Viene de la web",
+  inmediata: "Consulta de producto",
 };
 
 // Si pidió un producto que no está (o no en esa variante), etiqueta "Avisar" y guarda qué buscó.
