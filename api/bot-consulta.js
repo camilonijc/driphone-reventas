@@ -29,6 +29,10 @@ import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta } from "./
 const WEB = "www.iphoneneuquen.com";
 const AVISO_PERSONA = "Si preferís, escribí *persona* y te atiende alguien del equipo.";
 const MAX_LINEAS = 5;
+// Pide los precios en pesos ("en pesos", "ars", "por transferencia").
+const PIDE_PESOS = /\b(pesos|ars|transferencia|transferir|transferencias|transf)\b/;
+// Solo "pesos"/"ars" alcanza para retomar el modelo consultado antes ("¿y en pesos?").
+const PESOS_SOLO = /\b(pesos|ars)\b/;
 // En vez de listar modelos en el chat, se manda a la web, que siempre está actualizada.
 const VER_WEB = `Todo el stock actualizado, con precios y fotos, está en la web:
 • Nuevos: www.iphoneneuquen.com/nuevos
@@ -254,23 +258,28 @@ async function responderSinContexto(q, ahora, previo, extra) {
   }
 
   if (/\b(cotizacion|dolar|tipo de cambio)\b/.test(texto)) {
-    return salida("dolar", `La cotización actualizada del dólar está en ${WEB}.`, abierto);
+    const { cotizaciones } = await leerStock();
+    return salida("dolar", `${textoCotizaciones(cotizaciones)}\n\nDecime qué modelo te interesa y te paso el precio en pesos.`, abierto);
   }
 
   const preguntaPago = /\b(cuotas?|tarjeta|tarjetas|financiacion|financiar|financian|mercado ?pago|credito|debito|formas? de pago|medios? de pago|como pago|se puede pagar)\b/.test(texto);
   const mencionaPago = /\b(efectivo|transferencia|crypto|cripto|usdt)\b/.test(texto);
-  const consulta = completarConContexto(interpretarProducto(texto), leerContexto(extra.modelo), texto);
+  const ctx = leerContexto(extra.modelo);
+  const consulta = completarConContexto(interpretarProducto(texto), ctx, texto);
+  consulta.pesos = PIDE_PESOS.test(texto) || (ctx?.ars === "1" && consulta.hayPedido && !/\b(dolares|usd|u\$s)\b/.test(texto));
 
   if (preguntaPago || (mencionaPago && !consulta.hayPedido)) {
     return salida(
       "pago",
-      `No aceptamos cuotas ni ningún método de financiación.\n\nPrecios en USD: solo en efectivo.\nPesos: efectivo y transferencia, con valores en ${WEB}.\nCrypto: USDT.`,
+      `No aceptamos cuotas ni ningún método de financiación.\n\nPrecios en USD: solo en efectivo.\nPesos: efectivo y transferencia. Decime qué modelo te interesa y te paso el precio en pesos.\nCrypto: USDT.`,
       abierto,
     );
   }
 
-  if (/\b(pesos|ars)\b/.test(texto)) {
-    return salida("pago", `Los valores en pesos, en efectivo y por transferencia, están en ${WEB}.`, abierto);
+  // "¿Precio en pesos?" sin modelo (ni uno consultado antes): se pasa la cotización y se pide el modelo.
+  if (PESOS_SOLO.test(texto) && !consulta.hayPedido) {
+    const { cotizaciones } = await leerStock();
+    return salida("pago", `¡Sí! Podés pagar en pesos, en efectivo o por transferencia.\n\n${textoCotizaciones(cotizaciones)}\n\nDecime qué modelo te interesa y te paso el precio exacto en pesos.`, abierto);
   }
 
   if (/\b(garantia|garantias)\b/.test(texto)) {
@@ -540,6 +549,7 @@ function contextoDe(c) {
   if (c.capacidad) partes.push(`cap=${c.capacidad}`);
   if (c.color) partes.push(`col=${c.color}`);
   if (c.bateria) partes.push(`bat=${c.bateria}`);
+  if (c.pesos) partes.push("ars=1");
   return partes.join(";") || "-";
 }
 
@@ -560,7 +570,7 @@ function completarConContexto(consulta, ctx, texto) {
       ? { ...consulta, iphone: ctx.i, pideUsados: true }
       : consulta;
   }
-  const preguntaColor = /\bcolor(es)?\b/.test(texto) && (ctx.i || ctx.c);
+  const preguntaColor = (/\bcolor(es)?\b/.test(texto) || PESOS_SOLO.test(texto)) && (ctx.i || ctx.c);
   if (!consulta.color && !consulta.capacidad && !consulta.bateria && !(variante && ctx.i) && !preguntaColor) return consulta;
 
   let iphone = ctx.i || null;
@@ -596,7 +606,7 @@ function respuestaIphone(consulta, nuevos, usados) {
   const seFabrica = delModeloN.length > 0;
 
   if (nuevosExactos.length) {
-    const lista = armarLista(nuevosExactos);
+    const lista = armarLista(nuevosExactos, consulta.pesos);
     if (!usadosDisp.length) return ["producto", lista];
     const extra = `También tenemos ${usadosDisp.length === 1 ? "1 usado" : `${usadosDisp.length} usados`} de ese modelo: www.iphoneneuquen.com/usados`;
     const lineas = lista.split("\n");
@@ -610,10 +620,10 @@ function respuestaIphone(consulta, nuevos, usados) {
         ? `En nuevo no tenemos ${nombre} disponible ahora.`
         : `El ${nombre} ya no se fabrica, así que nuevo no lo tenemos.`;
     const lista = usadosExactos.length ? usadosExactos : usadosDisp;
-    return ["producto", `${intro} Pero sí tenemos usado:\n\n${armarLista(nuevosOtros.length ? [...nuevosOtros, ...lista] : lista)}`];
+    return ["producto", `${intro} Pero sí tenemos usado:\n\n${armarLista(nuevosOtros.length ? [...nuevosOtros, ...lista] : lista, consulta.pesos)}`];
   }
   if (nuevosOtros.length) {
-    return ["producto", `De ${nombre} con esas características no tengo disponible ahora, pero sí esto:\n\n${armarLista(nuevosOtros)}`];
+    return ["producto", `De ${nombre} con esas características no tengo disponible ahora, pero sí esto:\n\n${armarLista(nuevosOtros, consulta.pesos)}`];
   }
   const intro = seFabrica
     ? `Por ahora no tenemos ${nombre}, ni nuevo ni usado.`
@@ -649,12 +659,12 @@ function respuestaProducto(consulta, nuevos, usados) {
   }
 
   if (disponiblesExactos.length) {
-    return ["producto", armarLista(disponiblesExactos)];
+    return ["producto", armarLista(disponiblesExactos, consulta.pesos)];
   }
 
   const alternativas = elegidos.filter((f) => f.disponible);
   if (alternativas.length) {
-    return ["producto", `De ${nombre} con esas características no tengo disponible ahora, pero sí esto:\n\n${armarLista(alternativas)}`];
+    return ["producto", `De ${nombre} con esas características no tengo disponible ahora, pero sí esto:\n\n${armarLista(alternativas, consulta.pesos)}`];
   }
 
   if (elegidos.length) {
@@ -718,38 +728,58 @@ function nombreConsulta(consulta) {
   return "ese producto";
 }
 
-function armarLista(filas) {
+function armarLista(filas, pesos = false) {
   const nuevos = filas.filter((f) => !f.esUsado);
   const usados = filas.filter((f) => f.esUsado);
   const lineas = [];
 
   if (nuevos.length) {
     lineas.push("*Nuevos, sellados*");
-    nuevos.slice(0, MAX_LINEAS).forEach((f) => lineas.push(lineaNuevo(f)));
+    nuevos.slice(0, MAX_LINEAS).forEach((f) => lineas.push(lineaNuevo(f, pesos)));
   }
   if (usados.length) {
     if (lineas.length) lineas.push("");
     lineas.push("*Usados*");
-    usados.slice(0, MAX_LINEAS).forEach((f) => lineas.push(lineaUsado(f)));
+    usados.slice(0, MAX_LINEAS).forEach((f) => lineas.push(lineaUsado(f, pesos)));
   }
 
   const ocultos = Math.max(0, nuevos.length - MAX_LINEAS) + Math.max(0, usados.length - MAX_LINEAS);
   lineas.push("");
   if (ocultos) lineas.push(`Hay ${ocultos} opciones más en ${WEB}.`);
-  lineas.push("Precios en USD, en efectivo. Para seguir, escribí *comprar* o *persona*.");
+  lineas.push(pesos
+    ? "Dólares: solo en efectivo. Pesos: efectivo o transferencia. Para seguir, escribí *comprar* o *persona*."
+    : "Precios en USD, en efectivo. Para seguir, escribí *comprar* o *persona*.");
   return lineas.join("\n");
 }
 
-function lineaNuevo(f) {
+function lineaNuevo(f, pesos = false) {
   const nombre = esIphone(f) ? nombreIphone(f.modelo) : titulo(f.modelo);
   const partes = [nombre, f.capacidad, titulo(f.color)].filter(Boolean).join(" ");
-  return `• ${partes}: US$ ${precioTexto(f.precio)}`;
+  return `• ${partes}: US$ ${precioTexto(f.precio)}${pesos ? lineaPesos(f) : ""}`;
 }
 
-function lineaUsado(f) {
+function lineaUsado(f, pesos = false) {
   const partes = [nombreIphone(f.modelo), f.capacidad, titulo(f.color)].filter(Boolean).join(" ");
   const bateria = f.bateria ? `, batería ${f.bateria}` : "";
-  return `• ${partes}${bateria}: US$ ${precioTexto(f.precio)}`;
+  return `• ${partes}${bateria}: US$ ${precioTexto(f.precio)}${pesos ? lineaPesos(f) : ""}`;
+}
+
+// Mismos valores que muestra la web: nuevos = precio × cotización del día (efectivo y
+// transferencia de Stock_Web); usados = los pesos cargados en la hoja Usados.
+function lineaPesos(f) {
+  if (!f.arsEf && !f.arsTr) return "\n   En pesos: consultar";
+  const partes = [];
+  if (f.arsEf) partes.push(`Efectivo $${precioTexto(f.arsEf)}`);
+  if (f.arsTr) partes.push(`Transferencia $${precioTexto(f.arsTr)}`);
+  return `\n   ${partes.join(" · ")}`;
+}
+
+function textoCotizaciones(cot) {
+  const lineas = ["*Cotización de hoy*"];
+  if (cot.nuevos) lineas.push(`Nuevos: efectivo $${precioTexto(cot.nuevos.ef)} · transferencia $${precioTexto(cot.nuevos.tr)}`);
+  if (cot.usados) lineas.push(`Usados: efectivo $${precioTexto(cot.usados.ef)} · transferencia $${precioTexto(cot.usados.tr)}`);
+  if (lineas.length === 1) return `La cotización del día está en ${WEB}.`;
+  return lineas.join("\n");
 }
 
 function nombreIphone(modelo) {
@@ -773,10 +803,23 @@ function titulo(s) {
 
 async function leerStock() {
   const [filasNuevos, filasUsados] = await Promise.all([
-    leerHoja("Stock_Web!A2:M300"),
+    leerHoja("Stock_Web!A2:N300"),
     leerHoja("Usados!A2:L300"),
   ]);
-  return { nuevos: parsearNuevos(filasNuevos), usados: parsearUsados(filasUsados) };
+  const nuevos = parsearNuevos(filasNuevos);
+  const usados = parsearUsados(filasUsados);
+  return { nuevos, usados, cotizaciones: cotizacionesDe(nuevos, usados) };
+}
+
+// Nuevos: la web usa la cotización de la primera fila "Disponible" de Stock_Web para todo.
+// Usados: se deduce de los pesos cargados en la hoja Usados (primer equipo en stock con pesos).
+export function cotizacionesDe(nuevos, usados) {
+  const n = nuevos.find((f) => f.estadoWeb === "Disponible");
+  const u = usados.find((f) => f.disponible && f.arsEf && f.arsTr) || usados.find((f) => f.arsEf && f.arsTr && f.precio);
+  return {
+    nuevos: n ? { ef: n.cot, tr: n.cotTr } : null,
+    usados: u ? { ef: Math.round(u.arsEf / u.precio), tr: Math.round(u.arsTr / u.precio) } : null,
+  };
 }
 
 async function leerHoja(rango) {
@@ -787,13 +830,21 @@ async function leerHoja(rango) {
 }
 
 export function parsearNuevos(filas) {
-  return filas
-    .filter((r) => r[0] && r[1])
+  const filasWeb = filas.filter((r) => r[0] && r[1]);
+  const primera = filasWeb.find((r) => r[7] === "Disponible");
+  const cot = parseFloat(primera?.[6]) || 1455;
+  const cotTr = parseFloat(primera?.[13]) || Math.round(cot * 1.2);
+  return filasWeb
     .map((r) => {
-      const precio = parseFloat(r[12]) || 0;
+      const precio = parseFloat(r[12]) || parseFloat(r[5]) || 0;
       const estado = String(r[7] || "").trim().toLowerCase();
       const cantidad = parseInt(r[11], 10) || 0;
       return {
+        estadoWeb: r[7],
+        cot,
+        cotTr,
+        arsEf: Math.round(precio * cot),
+        arsTr: Math.round(precio * cotTr),
         modelo: r[1],
         capacidad: String(r[2] || "").trim(),
         color: r[3] || "",
@@ -811,6 +862,8 @@ export function parsearUsados(filas) {
     .map((r) => {
       const precio = parseFloat(r[8]) || 0;
       return {
+        arsEf: Math.round(pesosHoja(r[9])),
+        arsTr: Math.round(pesosHoja(r[10])),
         modelo: r[1],
         capacidad: String(r[2] || "").trim(),
         bateria: String(r[3] || "").trim(),
@@ -821,6 +874,11 @@ export function parsearUsados(filas) {
         disponible: String(r[5] || "").trim() === "EN STOCK" && precio > 0,
       };
     });
+}
+
+// Igual que la web: "552.000" o "552000" → 552000.
+function pesosHoja(valor) {
+  return parseFloat(String(valor || "0").replace(/\./g, "").replace(",", ".")) || 0;
 }
 
 // Horario de Neuquén (UTC-3): lunes a viernes 9:30–18:30 y sábados 11–14.
