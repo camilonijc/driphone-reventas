@@ -11,6 +11,7 @@
 // Para registrar el webhook en Calendly una sola vez: GET /api/calendly-webhook?setup=1
 
 import crypto from "node:crypto";
+import { enviarFila, fechaHoraArgentina } from "./bot-consulta.js";
 import { buscarPorTelefono, guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta } from "./_manychat.js";
 
 export const config = { api: { bodyParser: false } };
@@ -67,6 +68,11 @@ export async function procesarTurno(p) {
 
   await ponerEtiqueta(contacto, etiqueta);
   await guardarCampo(contacto, "bot_turno", `${nombreEvento} — ${fechaTurno(p?.scheduled_event?.start_time)}`);
+  // Queda en Estadisticas_Bot: el panel lo usa para no recontactar a quien ya sacó turno.
+  if (process.env.BOT_LOG_URL) {
+    await enviarFila([...fechaHoraArgentina(new Date()), "Turno sacado", etiqueta, "", "No", "", "", contacto, "", ""])
+      .catch((e) => console.error("calendly registro error:", e));
+  }
   return { etiqueta, encontrado: true, via, contacto };
 }
 

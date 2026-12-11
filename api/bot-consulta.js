@@ -104,7 +104,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { q: qCrudo, prev: previo, ultimo, modelo: modeloPrevio, id, tel } = leerEntrada(req);
+  const { q: qCrudo, prev: previo, ultimo, modelo: modeloPrevio, id, tel, nombre } = leerEntrada(req);
   const q = qCrudo.slice(0, 300);
   const contacto = id.match(/^\d+$/)?.[0] || "";
   const telefono = normalizarTelefono(tel);
@@ -115,7 +115,7 @@ export default async function handler(req, res) {
     if (telefono) respuesta.tel = telefono;
     if (req.method === "POST") {
       await Promise.all([
-        registrarConsulta(respuesta, registro, q),
+        registrarConsulta(respuesta, registro, q, contacto, nombre),
         etiquetarAvisar(contacto, respuesta, registro),
       ]);
     }
@@ -145,7 +145,7 @@ export function leerEntrada(req) {
   const deContacto = (valor) => limpiarCampo(valor);
   const esContacto = body.custom_fields !== undefined || body.last_input_text !== undefined;
   if (!esContacto) {
-    return { q: viejo("q"), prev: viejo("prev"), ultimo: viejo("ultimo"), modelo: viejo("modelo"), id: viejo("id"), tel: viejo("tel") };
+    return { q: viejo("q"), prev: viejo("prev"), ultimo: viejo("ultimo"), modelo: viejo("modelo"), id: viejo("id"), tel: viejo("tel"), nombre: viejo("nombre") };
   }
   return {
     q: deContacto(body.last_input_text),
@@ -154,6 +154,7 @@ export function leerEntrada(req) {
     modelo: deContacto(cf.bot_modelo),
     id: deContacto(body.id),
     tel: deContacto(body.whatsapp_phone ?? body.phone ?? cf.bot_tel),
+    nombre: deContacto(body.first_name ?? body.name),
   };
 }
 
@@ -934,11 +935,11 @@ async function etiquetarAvisar(contacto, respuesta, registro) {
 // Guarda una fila por consulta en la planilla, mediante el Apps Script publicado en
 // BOT_LOG_URL. No guarda el número del cliente. Si falla o tarda más de 3 segundos,
 // el cliente igual recibe su respuesta.
-async function registrarConsulta(respuesta, registro, mensaje) {
+async function registrarConsulta(respuesta, registro, mensaje, contacto = "", nombre = "") {
   if (!process.env.BOT_LOG_URL) return;
   try {
     await Promise.race([
-      escribirRegistro(respuesta, registro, mensaje),
+      escribirRegistro(respuesta, registro, mensaje, contacto, nombre),
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
   } catch (e) {
@@ -946,7 +947,7 @@ async function registrarConsulta(respuesta, registro, mensaje) {
   }
 }
 
-async function escribirRegistro(respuesta, registro, mensaje) {
+async function escribirRegistro(respuesta, registro, mensaje, contacto = "", nombre = "") {
   const noEntendido = respuesta.tipo === "sin_resultado" && !registro && respuesta.enviar !== "no";
   const motivo = respuesta.enviar === "no"
     ? (respuesta.tipo === "cierre" ? "Agradecimiento (sin respuesta)" : "Sin texto o repetido")
@@ -959,8 +960,18 @@ async function escribirRegistro(respuesta, registro, mensaje) {
     respuesta.deriva === "si" ? "Sí" : "No",
     respuesta.abierto === "si" ? "Abierto" : "Cerrado",
     noEntendido ? textoSeguro(mensaje.slice(0, 120)) : registro?.canje ? textoSeguro(mensaje.slice(0, 300)) : "",
-    registro?.canje ? registro.contacto : "",
+    // I: id del contacto en ManyChat (no el teléfono), para avisos y seguimiento.
+    registro?.canje ? registro.contacto : contacto,
+    // J: lo que buscó, en el formato del contexto (i=16;cap=128gb), para cruzarlo con el stock.
+    registro && !registro.canje && respuesta.modelo && respuesta.modelo !== "-" ? respuesta.modelo : "",
+    // K: nombre del contacto, para la lista de seguimiento del panel.
+    textoSeguro(String(nombre || "").slice(0, 40)),
   ];
+  await enviarFila(fila);
+}
+
+// Agrega una fila a Estadisticas_Bot (lo usan también los turnos de Calendly y los avisos).
+export async function enviarFila(fila) {
   const r = await fetch(process.env.BOT_LOG_URL, {
     method: "POST",
     headers: { "Content-Type": "text/plain" },
@@ -981,3 +992,28 @@ export function fechaHoraArgentina(fecha) {
   const fechaPlanilla = Math.floor(dias);
   return [fechaPlanilla, Number((dias - fechaPlanilla).toFixed(6))];
 }
+
+// Para los avisos de ingreso: vuelve a correr una búsqueda guardada (la clave de la
+// columna J, ej. "i=15;cap=256gb") contra el stock actual. Devuelve el mismo "stock"
+// que se registra en Estadisticas_Bot (Sí / Parcial / Solo usado / No) y el nombre.
+export function estadoDeBusqueda(clave, nuevos, usados) {
+  const ctx = leerContexto(clave);
+  if (!ctx) return null;
+  const consulta = {
+    ...interpretarProducto(""),
+    iphone: ctx.i || null,
+    categoria: ctx.c || null,
+    pideIphone: ctx.p === "1",
+    pideUsados: ctx.u === "1" || Boolean(ctx.bat),
+    pideNuevos: ctx.n === "1" && !ctx.bat,
+    capacidad: ctx.cap || null,
+    color: ctx.col || null,
+    bateria: ctx.bat ? Number(ctx.bat) : null,
+    hayPedido: true,
+  };
+  const resultado = salida(...respuestaProducto(consulta, nuevos, usados));
+  const { modelo, stock } = datosProducto(consulta, resultado);
+  return { modelo, stock };
+}
+
+export { leerStock };

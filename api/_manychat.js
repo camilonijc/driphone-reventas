@@ -33,6 +33,25 @@ export function ponerEtiqueta(contacto, etiqueta) {
   });
 }
 
+export function quitarEtiqueta(contacto, etiqueta) {
+  return llamar("/subscriber/removeTagByName", {
+    method: "POST",
+    body: { subscriber_id: Number(contacto), tag_name: etiqueta },
+  });
+}
+
+export function datosContacto(contacto) {
+  return llamar(`/subscriber/getInfo?subscriber_id=${Number(contacto)}`);
+}
+
+// Manda un flujo de ManyChat (por ejemplo, uno que empieza con una plantilla de WhatsApp).
+export function mandarFlujo(contacto, flowNs) {
+  return llamar("/sending/sendFlow", {
+    method: "POST",
+    body: { subscriber_id: Number(contacto), flow_ns: flowNs },
+  });
+}
+
 export function guardarCampo(contacto, campo, valor) {
   return llamar("/subscriber/setCustomFieldByName", {
     method: "POST",
