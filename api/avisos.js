@@ -17,7 +17,7 @@ import { datosContacto, guardarCampo, hayManychat, mandarFlujo, ponerEtiqueta } 
 const DIAS_VIGENCIA = 10;
 const MAX_POR_DIA = 40;
 // Flujo "Aviso de ingreso" de ManyChat (empieza con la plantilla de WhatsApp).
-const FLOW_NS = process.env.AVISO_FLOW_NS || "";
+const FLOW_NS = process.env.AVISO_FLOW_NS || "content20261211122456_321356";
 const NO_AVISAR = "No avisar";
 
 export default async function handler(req, res) {
