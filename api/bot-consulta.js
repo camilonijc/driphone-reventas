@@ -231,6 +231,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
   // para cotizar; si no, se le vuelve a mostrar el formato una sola vez.
   if (previo === "canje" || previo === "canje_reintento" || texto === "canje recibido") {
     const datos = datosCanje(texto);
+    if (noTomamos(datos.clave)) return salida("canje_no", mensajeNoTomamos(datos.modelo), abierto);
     if (!datos.modelo && previo === "canje") {
       return salida("canje_reintento", `No llegué a ver el modelo 🙏 ${FORMATO_CANJE}`, abierto);
     }
@@ -246,6 +247,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
   if (esCanje) {
     // Si ya mandó modelo y batería en el mismo mensaje, se toman como los datos del canje.
     const datos = datosCanje(texto);
+    if (noTomamos(datos.clave)) return salida("canje_no", mensajeNoTomamos(datos.modelo), abierto);
     if (datos.modelo && datos.bateria) {
       return { ...salida("canje_recibido", mensajeCanjeRecibido(abierto, datos), abierto, true), registro: registroCanje(datos, q, extra.contacto) };
     }
@@ -459,10 +461,20 @@ function datosCanje(texto) {
   const m = texto.match(/bateria\s*:?\s*(?:al |de )?(\d{2,3})|(\d{2,3})\s*%/);
   const n = m ? Number(m[1] || m[2]) : 0;
   return {
+    clave: clave || "",
     modelo: clave ? nombreIphone(clave) : "",
     capacidad: capacidad ? capacidad.toUpperCase() : "",
     bateria: n >= 50 && n <= 100 ? n : null,
   };
+}
+
+// iPhone 11 y 12, en todas sus versiones (mini, Pro, Pro Max), no se toman en canje.
+function noTomamos(clave) {
+  return /^1[12](?!\d)/.test(String(clave || ""));
+}
+
+function mensajeNoTomamos(modelo) {
+  return `¡Gracias por escribirnos! 🙌 Por ahora no tomamos el ${modelo || "iPhone 11 o 12"} como parte de pago: los iPhone 11 y 12, en todas sus versiones, no los recibimos. Tomamos desde el iPhone 13 en adelante.\n\nSi querés ver opciones para tu próximo iPhone, escribí el modelo que te interesa o mirá ${WEB}.`;
 }
 
 function registroCanje(datos, mensaje, contacto) {
@@ -929,6 +941,7 @@ const MOTIVOS = {
   canje: "Canje",
   canje_recibido: "Datos de canje",
   canje_reintento: "Canje",
+  canje_no: "Canje (modelo que no tomamos)",
   pase_informacion: "Pase de información",
   comprar: "Compra",
   humano: "Pide persona",
