@@ -32,7 +32,9 @@ const MAX_LINEAS = 5;
 // Pide los precios en pesos ("en pesos", "ars", "por transferencia").
 const PIDE_PESOS = /\b(pesos|ars|transferencia|transferir|transferencias|transf)\b/;
 // "¿Hay entrega inmediata?", "¿lo tenés para hoy?", "¿está en stock?".
-const PIDE_INMEDIATA = /\b(entrega inmediata|inmediat\w*|para (hoy|ya|ahora)|lo (tenes|tienen|tenés) (ya|hoy|ahora|en (el )?local)|(esta|estan|tenes|tienen|hay) (en )?stock|en mano|para retirar|retir(o|arlo|ar) (hoy|ya|ahora)|(lo )?puedo (retirar|pasar a buscar)\w*|disponible (hoy|ya|ahora))\b/;
+const PIDE_INMEDIATA = /\b((lo|la|los|las) (tenes|tienen|tiene|tendras|tendran)|sigue(n)? (disponible|disponibles|en stock)|segu(i|is) teniendo|siguen teniendo|(esta|estan) disponibles?|stock disponible|entrega inmediata|inmediat\w*|para (hoy|ya|ahora)|lo (tenes|tienen|tenés) (ya|hoy|ahora|en (el )?local)|(esta|estan|tenes|tienen|hay) (en )?stock|en mano|para retirar|retir(o|arlo|ar) (hoy|ya|ahora)|(lo )?puedo (retirar|pasar a buscar)\w*|disponible (hoy|ya|ahora))\b/;
+// "¿Cuánto sale?", "¿qué precio?": con un modelo consultado antes, se responde ese modelo.
+const PIDE_PRECIO = /\b(precio|precios|cuanto (es|sale|cuesta|vale|esta|seria|saldria)|cuento cuesta|que precio|valor|valores)\b/;
 // Solo "pesos"/"ars" alcanza para retomar el modelo consultado antes ("¿y en pesos?").
 const PESOS_SOLO = /\b(pesos|ars)\b/;
 // En vez de listar modelos en el chat, se manda a la web, que siempre está actualizada.
@@ -78,14 +80,14 @@ const COLORES = {
   purple: ["purple", "violet", "violeta", "lavender", "lavanda"],
   desert: ["desert", "desierto"],
   natural: ["natural"],
-  borgona: ["borgona", "burgundy"],
+  borgona: ["borgona", "burgundy", "bordo", "bordeaux", "vino"],
   glaciar: ["glaciar", "glacier"],
   citrus: ["citrus"],
 };
 
 const CATEGORIAS = [
   { nombre: "Samsung", regex: /\b(samsung|galaxy|s\s?26|ultra)\b/ },
-  { nombre: "iPad", regex: /\bipad\b/ },
+  { nombre: "iPad", regex: /\b(ipad|ipads|tablet|tablets)\b/ },
   { nombre: "Airpods", regex: /\b(airpods?|auriculares?)\b/ },
   { nombre: "Apple Watch", regex: /\b(apple\s?watch|watch|reloj)\b/ },
   { nombre: "MacBook", regex: /\b(macbook|mac|notebook)\b/ },
@@ -254,12 +256,28 @@ async function responderSinContexto(q, ahora, previo, extra) {
     return salida("canje", `¡Dale! ${FORMATO_CANJE}`, abierto);
   }
 
-  if (/\b(cambiar(le)? (la |el )?(pantalla|bateria|modulo|camara|vidrio|tapa|pin)|cambio de (pantalla|bateria|modulo|camara)|reparar|reparan|reparacion|reparaciones|arreglar|arreglan|arreglo|se (me )?rompio|service|servicio tecnico|tecnico|no carga|no prende|se mojo)\b/.test(texto)) {
+  if (/\b(cambiar(le)? (la |el )?(pantalla|bateria|modulo|camara|vidrio|tapa|pin)|cambio de (pantalla|bateria|modulo|camara)|reparar|reparan|reparacion|reparaciones|arreglar|arreglan|arreglo|hacen arreglos|arreglos hacen|se (me )?rompio|service|servicio tecnico|tecnico|no carga|no prende|se mojo|me (esta )?fallando|falla|fallas|se bloquea|se traba|se tilda|se apaga solo)\b/.test(texto)) {
     return salida("reparacion", mensajeDerivacion(abierto, "Por reparaciones o service te responde una persona del equipo."), abierto, true);
   }
 
-  if (/\b(quiero (comprar|comprarlo|llevarlo|reservar|reservarlo|ese|este)|lo quiero|lo compro|me lo llevo|comprar|reservar|reserva|sena|senar|turno|turnos)\b/.test(texto)) {
+  if (/\b(quiero (comprar|comprarlo|llevarlo|reservar|reservarlo|ese|este)|lo quiero|lo compro|me lo llevo|comprar|comprarlo|reservar|reserva|reservas|reservame|reservarmelo|sena|senar|turno|turnos|ir a verlo|pasar a verlo|verlo y comprarlo|ir a buscarlo|pasar a buscarlo|buscarlo|lo busco|como hago para (verlo|comprarlo|comprar))\b/.test(texto)) {
     return salida("comprar", `${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
+  }
+
+  if (/\b(foto|fotos|imagen|imagenes|video|videos)\b/.test(texto)) {
+    return salida("fotos", mensajeDerivacion(abierto, "Las fotos de cada usado están en www.iphoneneuquen.com/usados (tocá el equipo). Los nuevos son sellados en caja. Si querés fotos o un video de un equipo puntual, te las manda una persona del equipo."), abierto, true);
+  }
+
+  if (/\b(cargador|cargadores|cable|cables|fuente|incluye|viene con|vienen con|templado|funda|fundas|accesorio|accesorios|power ?bank|power bam)\b/.test(texto)) {
+    return salida("accesorios", mensajeDerivacion(abierto, "Los iPhone nuevos vienen sellados en su caja con el cable USB-C. Apple ya no incluye el cargador (la fuente). Por cargadores, fundas u otros accesorios te responde una persona del equipo."), abierto, true);
+  }
+
+  if (/\b(factura|facturas|facturan|facturacion)\b/.test(texto)) {
+    return salida("factura", mensajeDerivacion(abierto, "Por facturación te responde una persona del equipo."), abierto, true);
+  }
+
+  if (/\b(por mayor|mayorista|mayoristas|para revender|para emprender)\b/.test(texto)) {
+    return salida("mayorista", mensajeDerivacion(abierto, "Por ventas por mayor te responde una persona del equipo."), abierto, true);
   }
 
   if (/\b(cotizacion|dolar|tipo de cambio)\b/.test(texto)) {
@@ -267,8 +285,8 @@ async function responderSinContexto(q, ahora, previo, extra) {
     return salida("dolar", `${textoCotizaciones(cotizaciones)}\n\nDecime qué modelo te interesa y te paso el precio en pesos.`, abierto);
   }
 
-  const preguntaPago = /\b(cuotas?|tarjeta|tarjetas|financiacion|financiar|financian|mercado ?pago|credito|debito|formas? de pago|medios? de pago|como pago|se puede pagar)\b/.test(texto);
-  const mencionaPago = /\b(efectivo|transferencia|crypto|cripto|usdt)\b/.test(texto);
+  const preguntaPago = /\b(cuotas?|tarjeta|tarjetas|financiacion|financiar|financian|mercado ?pago|credito|debito|formas? de pago|medios? de pago|metodos? de pago|metedos? de|metodos? de transferencia|como pago|como se paga|se puede pagar|se puede abonar|como (se )?puede abonar|abonar)\b/.test(texto);
+  const mencionaPago = /\b(efectivo|transferencia|transferir|crypto|cripto|usdt|dolares|billetes)\b/.test(texto);
   const ctx = leerContexto(extra.modelo);
   const consulta = completarConContexto(interpretarProducto(texto), ctx, texto);
   consulta.pesos = PIDE_PESOS.test(texto) || (ctx?.ars === "1" && consulta.hayPedido && !/\b(dolares|usd|u\$s)\b/.test(texto));
@@ -289,7 +307,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   // Entrega inmediata: si el equipo pedido (o el que consultó antes) está en stock, se
   // confirma y se ofrece el turno. Si no está, sigue la respuesta normal de producto.
-  if (PIDE_INMEDIATA.test(texto)) {
+  if (PIDE_INMEDIATA.test(texto) && !/\b(feriado|atendiendo|abiertos|abren)\b/.test(texto)) {
     if (!consulta.hayPedido) {
       return salida("pide_modelo", "¡Sí! Todo lo que tenemos en stock es entrega inmediata: lo retirás en el local con turno.\n\n¿Qué modelo te interesa? Así te confirmo si está.", abierto);
     }
@@ -321,7 +339,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
     return salida("ubicacion", "Estamos en Elordi 82, Neuquén Capital.\n\nLunes a viernes de 9:30 a 18:30.\nSábados de 11 a 14.\n\nPara pasar a comprar hay que sacar turno. Escribí *turno* y te paso el link.", abierto);
   }
 
-  if (/\b(horario|horarios|hora|abren|abierto|cierran|atienden)\b/.test(texto)) {
+  if (/\b(horario|horarios|hora|abren|abierto|abiertos|cierran|atienden|atendiendo|feriado)\b/.test(texto)) {
     return salida("horario", "Atendemos de lunes a viernes de 9:30 a 18:30 y los sábados de 11 a 14.", abierto);
   }
 
@@ -336,7 +354,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
     if (/\b(hol+a+s?|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hey|que tal|como va|como andas|como estas|como esta|todo bien|una consulta|consulta|consultita|consultar|amigo|amiga|querido|querida|estas)\b/.test(texto)) {
       return salida("saludo", saludo(), abierto);
     }
-    if (/\b(precio|precios|lista|catalogo|que tenes|que tienen|que hay|que modelos)\b/.test(texto)) {
+    if (PIDE_PRECIO.test(texto) || /\b(lista|listado|catalogo|que tenes|que tienen|que hay|que modelos)\b/.test(texto)) {
       return salida("pide_modelo", `¡Dale! ${VER_WEB}`, abierto);
     }
     return salida(
@@ -355,7 +373,14 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   const { nuevos, usados } = await leerStock();
   const resultado = salida(...respuestaProducto(consulta, nuevos, usados), abierto);
-  return { ...resultado, modelo: contextoDe(consulta), registro: datosProducto(consulta, resultado) };
+  const registro = datosProducto(consulta, resultado);
+  // Fuera de horario, si el equipo está, se ofrece dejar el turno reservado (responde "sí").
+  if (!abierto && resultado.tipo === "producto" && (registro.stock === "Sí" || registro.stock === "Solo usado")) {
+    resultado.tipo = "inmediata";
+    resultado.respuesta = resultado.respuesta.replace(/Para seguir, escribí \*comprar\* o \*persona\*\.$/,
+      "Ahora estamos cerrados, pero ya podés reservar tu turno para venir a buscarlo: respondé *sí* y te paso el link.");
+  }
+  return { ...resultado, modelo: contextoDe(consulta), registro };
 }
 
 // El mensaje es solo un agradecimiento o una confirmación ("gracias!", "ok dale",
@@ -432,7 +457,8 @@ function saludo() {
 
 function esConsultaCanje(texto) {
   if (/\b(dolar|tipo de cambio)\b/.test(texto)) return false;
-  if (/\b(canje\w*|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(lo )?(das|dan|pagas|pagan|tomas|toman|tomarias|tomarian|ofreces|ofrecen|recibis|reciben|recibirias|recibirian)|en cuanto (me )?(lo )?(recib\w*|tom\w*)|cuanto vale mi|cuanto sale mi)\b/.test(texto)) return true;
+  if (/\b(canje\w*|permuta|permutar|permutan|parte de pago|entrego|entregar? mi|tomas? mi|toman mi|tomarias|reciben mi|vendo mi|vender mi|quiero vender|cuanto (me )?(lo )?(das|dan|pagas|pagan|tomas|toman|tomarias|tomarian|ofreces|ofrecen|recibis|reciben|recibirias|recibirian)|en cuanto (me )?(lo )?(recib\w*|tom\w*)|cuanto vale mi|cuanto sale mi|caje|conje|plan canje|lo reciben|me lo (toman|reciben)|en que valor|(a|en) cuanto (me|nos) (lo |los )?(recib\w*|tom\w*)|cuanto me (podrias|podes|pueden|podrian) dar)\b/.test(texto)) return true;
+  if (/^(lo )?reciben$/.test(texto)) return true;
   if (/\b(cotizar|cotizarme|cotizame|cotizamelo|cotizas|cotizan|cotizen|cotice)\b/.test(texto)) return true;
   return /\bcotizacion\b/.test(texto) && /\b(iphone|celu|celular|telefono|equipo|mi|usado|\d{2})\b/.test(texto);
 }
@@ -607,7 +633,7 @@ function completarConContexto(consulta, ctx, texto) {
       ? { ...consulta, iphone: ctx.i, pideUsados: true }
       : consulta;
   }
-  const preguntaColor = (/\bcolor(es)?\b/.test(texto) || PESOS_SOLO.test(texto) || PIDE_INMEDIATA.test(texto)) && (ctx.i || ctx.c);
+  const preguntaColor = (/\bcolor(es)?\b/.test(texto) || PESOS_SOLO.test(texto) || PIDE_INMEDIATA.test(texto) || PIDE_PRECIO.test(texto)) && (ctx.i || ctx.c);
   if (!consulta.color && !consulta.capacidad && !consulta.bateria && !(variante && ctx.i) && !preguntaColor) return consulta;
 
   let iphone = ctx.i || null;
@@ -665,6 +691,11 @@ function respuestaIphone(consulta, nuevos, usados) {
   const intro = seFabrica
     ? `Por ahora no tenemos ${nombre}, ni nuevo ni usado.`
     : `El ${nombre} ya no se fabrica, así que nuevo no lo tenemos, y usado tampoco hay ahora.`;
+  // Quien busca un modelo viejo suele buscar algo económico: se le ofrecen los usados más baratos.
+  const baratos = seFabrica ? [] : usados.filter((f) => f.disponible && f.precio > 0).sort((a, b) => a.precio - b.precio).slice(0, 3);
+  if (baratos.length) {
+    return ["sin_resultado", `${intro}\n\nSi buscás algo económico, esto es lo más barato que tenemos hoy en usados, con garantía:\n\n${armarLista(baratos, consulta.pesos)}`];
+  }
   return ["sin_resultado", `${intro} Entran usados todas las semanas: mirá www.iphoneneuquen.com/usados.\n\n${AVISO_PERSONA}`];
 }
 
@@ -942,6 +973,10 @@ const MOTIVOS = {
   canje_recibido: "Datos de canje",
   canje_reintento: "Canje",
   canje_no: "Canje (modelo que no tomamos)",
+  fotos: "Pide fotos",
+  accesorios: "Accesorios / qué incluye",
+  factura: "Factura",
+  mayorista: "Por mayor",
   pase_informacion: "Pase de información",
   comprar: "Compra",
   humano: "Pide persona",
