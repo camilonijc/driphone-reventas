@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dr.iPhone — Cotizá tu iPhone · Plan Canje Neuquén</title>
+<meta name="description" content="Cargá los datos de tu iPhone y recibí la cotización por WhatsApp. Lo tomamos como parte de pago por uno nuevo o usado. Neuquén."/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --brand:#536F7A;--bd:#3d535c;--bdd:#2a3a42;
+  --bx:#e8eef0;--bp:#f8f9fa;
+  --w:#fff;--td:#1a1a1a;--t2:#555;--t3:#8a8f94;
+  --green:#2d6a2d;--gbg:#f0f4f0;
+  --amber:#9a6700;--abg:#fef6e0;
+  --wa:#25D366;--wad:#1a9e4b;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bp);color:var(--td);min-height:100vh}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--w);border-bottom:1px solid var(--bx);position:sticky;top:0;z-index:20}
+.logo-name{font-size:18px;font-weight:800;color:var(--td);letter-spacing:-.4px}
+.logo-name span{color:var(--brand)}
+.logo-tag{font-size:9px;color:var(--t3);letter-spacing:.08em;font-weight:500;margin-top:1px}
+.nav-r{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.nb{padding:6px 13px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid var(--bx);color:var(--t2);background:none;cursor:pointer;text-decoration:none;display:inline-block;transition:all .15s}
+.nb:hover{background:var(--bp)}
+.nb.active{background:var(--bdd);color:var(--w);border-color:var(--bdd)}
+.nb.wa{background:var(--wa);color:var(--w);border-color:var(--wa)}
+
+.hero{padding:40px 20px 28px;background:var(--w);border-bottom:1px solid var(--bx);text-align:center}
+.hero-eyebrow{font-size:11px;font-weight:600;color:var(--brand);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+.hero h1{font-size:30px;font-weight:800;color:var(--td);letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
+.hero p{font-size:14px;color:var(--t2);line-height:1.6;max-width:420px;margin:0 auto}
+.pasos{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.paso{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);background:var(--bp);border:1px solid var(--bx);border-radius:20px;padding:7px 14px}
+.paso b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--bdd);color:var(--w);font-size:11px}
+
+.content{max-width:560px;margin:0 auto;padding:20px}
+.card{background:var(--w);border-radius:16px;padding:20px;margin-bottom:14px;border:1px solid var(--bx)}
+.field{margin-bottom:20px}
+.field:last-child{margin-bottom:0}
+.lbl{display:block;font-size:13px;font-weight:700;color:var(--td);margin-bottom:8px}
+.lbl small{font-weight:500;color:var(--t3)}
+select,input[type=text],input[type=number],textarea{width:100%;font:inherit;font-size:15px;color:var(--td);background:var(--bp);border:1px solid var(--bx);border-radius:10px;padding:12px 14px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--brand);background:var(--w)}
+textarea{resize:vertical;min-height:70px}
+.opts{display:flex;gap:7px;flex-wrap:wrap}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:inline-block;padding:10px 16px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid var(--bx);background:var(--w);color:var(--t2);cursor:pointer;min-height:44px;line-height:22px}
+.opt input:checked + span{background:var(--bdd);color:var(--w);border-color:var(--bdd)}
+.opt input:focus-visible + span{outline:2px solid var(--brand);outline-offset:2px}
+.bat{display:flex;align-items:center;gap:12px}
+.bat input[type=range]{flex:1;accent-color:var(--bdd);height:44px}
+.bat-v{font-size:22px;font-weight:800;min-width:64px;text-align:right}
+.hint{font-size:12px;color:var(--t3);margin-top:6px;line-height:1.5}
+.aviso{background:var(--abg);color:var(--amber);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:14px}
+.err{color:#a1160a;font-size:12px;margin-top:6px;display:none}
+.send{width:100%;padding:16px;border-radius:12px;border:none;background:var(--wa);color:var(--w);font-size:16px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;transition:background .15s}
+.send:hover{background:var(--wad)}
+.preview{font-size:12px;color:var(--t2);background:var(--bp);border:1px dashed var(--bx);border-radius:10px;padding:12px;white-space:pre-line;margin-top:12px;line-height:1.55}
+.info-title{font-size:16px;font-weight:700;color:var(--td);margin-bottom:12px}
+.faq-item{border-bottom:1px solid var(--bx);padding:12px 0}
+.faq-item:last-child{border-bottom:none}
+.faq-q{font-size:14px;font-weight:600;color:var(--td);margin-bottom:4px}
+.faq-a{font-size:13px;color:var(--t2);line-height:1.6}
+footer{background:var(--td);padding:28px 20px;text-align:center;margin-top:8px}
+.footer-logo{font-size:18px;font-weight:800;color:var(--w);margin-bottom:6px}
+footer p{font-size:12px;color:rgba(255,255,255,.55);margin-bottom:3px}
+footer a{color:rgba(255,255,255,.7);text-decoration:none}
+@media(max-width:430px){.nav{padding:12px 14px}.nav-r{gap:4px;flex-wrap:nowrap}.nb{padding:6px 9px}.logo-tag{display:none}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" style="text-decoration:none">
+    <div class="logo-name">Dr.<span>iPhone</span></div>
+    <div class="logo-tag">THINK DIFFERENT · NEUQUÉN</div>
+  </a>
+  <div class="nav-r">
+    <a class="nb" href="/nuevos">Nuevos</a>
+    <a class="nb" href="/usados">Usados</a>
+    <a class="nb active" href="/canje">Canje</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-eyebrow">Plan Canje</div>
+  <h1>¿Cuánto vale<br>tu iPhone?</h1>
+  <p>Cargá los datos de tu equipo y te pasamos la cotización por WhatsApp. Lo tomamos como parte de pago por uno nuevo o usado.</p>
+  <div class="pasos">
+    <div class="paso"><b>1</b> Completá los datos</div>
+    <div class="paso"><b>2</b> Enviá por WhatsApp</div>
+    <div class="paso"><b>3</b> Te pasamos el valor</div>
+  </div>
+</div>
+
+<div class="content">
+  <div class="aviso">Tomamos desde el iPhone 13 en adelante. Por ahora no recibimos iPhone 11 ni 12, en ninguna de sus versiones.</div>
+
+  <form class="card" id="form" novalidate>
+    <div class="field">
+      <label class="lbl" for="modelo">Modelo de tu iPhone</label>
+      <select id="modelo" required>
+        <option value="">Elegí el modelo</option>
+        <optgroup label="iPhone 13"><option>iPhone 13 mini</option><option>iPhone 13</option><option>iPhone 13 Pro</option><option>iPhone 13 Pro Max</option></optgroup>
+        <optgroup label="iPhone 14"><option>iPhone 14</option><option>iPhone 14 Plus</option><option>iPhone 14 Pro</option><option>iPhone 14 Pro Max</option></optgroup>
+        <optgroup label="iPhone 15"><option>iPhone 15</option><option>iPhone 15 Plus</option><option>iPhone 15 Pro</option><option>iPhone 15 Pro Max</option></optgroup>
+        <optgroup label="iPhone 16"><option>iPhone 16e</option><option>iPhone 16</option><option>iPhone 16 Plus</option><option>iPhone 16 Pro</option><option>iPhone 16 Pro Max</option></optgroup>
+        <optgroup label="iPhone 17"><option>iPhone 17</option><option>iPhone Air</option><option>iPhone 17 Pro</option><option>iPhone 17 Pro Max</option></optgroup>
+        <optgroup label="iPhone 18"><option>iPhone 18 Pro</option><option>iPhone 18 Pro Max</option></optgroup>
+      </select>
+      <div class="err" id="e-modelo">Elegí el modelo.</div>
+    </div>
+
+    <div class="field">
+      <span class="lbl" id="l-cap">Capacidad</span>
+      <div class="opts" role="radiogroup" aria-labelledby="l-cap">
+        <label class="opt"><input type="radio" name="cap" value="128GB"><span>128GB</span></label>
+        <label class="opt"><input type="radio" name="cap" value="256GB"><span>256GB</span></label>
+        <label class="opt"><input type="radio" name="cap" value="512GB"><span>512GB</span></label>
+        <label class="opt"><input type="radio" name="cap" value="1TB"><span>1TB</span></label>
+      </div>
+      <div class="err" id="e-cap">Elegí la capacidad.</div>
+      <div class="hint">La ves en Ajustes › General › Información › Capacidad.</div>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="bat">Estado de la batería</label>
+      <div class="bat">
+        <input type="range" id="bat" min="60" max="100" value="88" aria-describedby="bat-h">
+        <div class="bat-v" id="bat-v">88%</div>
+      </div>
+      <div class="hint" id="bat-h">Lo ves en Ajustes › Batería › Estado de la batería (Capacidad máxima).</div>
+    </div>
+
+    <div class="field">
+      <span class="lbl" id="l-det">Detalles o arreglos</span>
+      <div class="opts" role="group" aria-labelledby="l-det">
+        <label class="opt"><input type="checkbox" name="det" value="ninguno" checked><span>Ninguno</span></label>
+        <label class="opt"><input type="checkbox" name="det" value="rayones o golpes"><span>Rayones o golpes</span></label>
+        <label class="opt"><input type="checkbox" name="det" value="pantalla cambiada"><span>Pantalla cambiada</span></label>
+        <label class="opt"><input type="checkbox" name="det" value="batería cambiada"><span>Batería cambiada</span></label>
+        <label class="opt"><input type="checkbox" name="det" value="otra pieza cambiada"><span>Otra pieza cambiada</span></label>
+      </div>
+      <textarea id="det-txt" aria-label="Contanos más sobre los detalles (opcional)" placeholder="Si querés, contanos más (opcional)"></textarea>
+    </div>
+
+    <div class="field">
+      <span class="lbl" id="l-caja">¿Tenés la caja?</span>
+      <div class="opts" role="radiogroup" aria-labelledby="l-caja">
+        <label class="opt"><input type="radio" name="caja" value="sí" checked><span>Sí</span></label>
+        <label class="opt"><input type="radio" name="caja" value="no"><span>No</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="quiere">¿Qué iPhone te gustaría llevarte? <small>(opcional)</small></label>
+      <input type="text" id="quiere" placeholder="Por ejemplo: 18 Pro borgoña" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <button type="submit" class="send">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2s9.8 4.4 9.8 9.8-4.4 9.8-9.8 9.8zM12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12S18.6 0 12 0z"/></svg>
+        Enviar por WhatsApp
+      </button>
+      <div class="preview" id="preview" aria-live="polite"></div>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="info-title">Preguntas frecuentes</div>
+    <div class="faq-item"><div class="faq-q">¿Cuánto tardan en cotizar?</div><div class="faq-a">En horario de atención te respondemos en el día. Si escribís con el local cerrado, te contestamos apenas abrimos.</div></div>
+    <div class="faq-item"><div class="faq-q">¿Puedo entregarlo como parte de pago por un usado?</div><div class="faq-a">Sí, por uno nuevo o por uno usado. La diferencia la abonás en dólares o en pesos.</div></div>
+    <div class="faq-item"><div class="faq-q">¿Qué tengo que llevar el día del canje?</div><div class="faq-a">El equipo con su caja si la tenés, y la cuenta de iCloud lista para cerrar sesión. Te pasamos los pasos por WhatsApp.</div></div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">Dr.iPhone</div>
+  <p>Elordi 82, Neuquén Capital</p>
+  <p>Lunes a viernes de 9:30 a 18:30 · Sábados de 11 a 14</p>
+  <p><a href="https://wa.me/5492993286202">299-3286202</a></p>
+</footer>
+
+<script>
+(function () {
+  var WA = '5492993286202';
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), bat = $('bat');
+
+  function valor(name) { var el = form.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
+  function detalles() {
+    var marcados = Array.prototype.slice.call(form.querySelectorAll('input[name="det"]:checked')).map(function (el) { return el.value; });
+    var otros = marcados.filter(function (v) { return v !== 'ninguno'; });
+    var txt = $('det-txt').value.trim();
+    var lista = otros.length ? otros : (txt ? [] : ['ninguno']);
+    if (txt) lista.push(txt);
+    return lista.join(', ');
+  }
+  function mensaje() {
+    var lineas = [
+      'Hola Dr.iPhone! Quiero cotizar mi iPhone para canje 📲',
+      'Modelo: ' + ($('modelo').value || '—'),
+      'Capacidad: ' + (valor('cap') || '—'),
+      'Batería: ' + bat.value + '%',
+      'Detalles o arreglos: ' + detalles(),
+      'Caja: ' + valor('caja')
+    ];
+    var q = $('quiere').value.trim();
+    if (q) lineas.push('Me gustaría llevarme: ' + q);
+    return lineas.join('\n');
+  }
+  function actualizar() { $('bat-v').textContent = bat.value + '%'; $('preview').textContent = mensaje(); }
+
+  /* "Ninguno" y un detalle son excluyentes */
+  form.addEventListener('change', function (e) {
+    if (e.target.name === 'det') {
+      if (e.target.value === 'ninguno' && e.target.checked) form.querySelectorAll('input[name="det"]').forEach(function (el) { if (el.value !== 'ninguno') el.checked = false; });
+      else if (e.target.checked) form.querySelector('input[name="det"][value="ninguno"]').checked = false;
+    }
+    actualizar();
+  });
+  form.addEventListener('input', actualizar);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ok = true;
+    $('e-modelo').style.display = $('modelo').value ? 'none' : 'block';
+    $('e-cap').style.display = valor('cap') ? 'none' : 'block';
+    if (!$('modelo').value) { ok = false; $('modelo').focus(); }
+    else if (!valor('cap')) { ok = false; form.querySelector('input[name="cap"]').focus(); }
+    if (!ok) return;
+    window.location.href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(mensaje());
+  });
+
+  actualizar();
+})();
+</script>
+</body>
+</html>

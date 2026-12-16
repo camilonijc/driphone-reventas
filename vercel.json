@@ -20,6 +20,10 @@
       "dest": "/usados.html"
     },
     {
+      "src": "/canje",
+      "dest": "/canje.html"
+    },
+    {
       "src": "/nuevos",
       "dest": "/nuevos.html"
     },
