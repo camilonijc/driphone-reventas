@@ -269,7 +269,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
   }
 
   if (/\b(cargador|cargadores|cable|cables|fuente|incluye|viene con|vienen con|templado|funda|fundas|accesorio|accesorios|power ?bank|power bam)\b/.test(texto)) {
-    return salida("accesorios", mensajeDerivacion(abierto, "Los iPhone nuevos vienen sellados en su caja con el cable USB-C. Apple ya no incluye el cargador (la fuente). Por cargadores, fundas u otros accesorios te responde una persona del equipo."), abierto, true);
+    return salida("accesorios", "Los iPhone nuevos vienen sellados en su caja con el cable USB-C. Apple ya no incluye el cargador (la fuente).\n\nNosotros vendemos *cargadores originales a US$ 60*. Si querés sumarlo, avisanos cuando saques el turno o al venir al local.\n\nPor fundas u otros accesorios, escribí *persona*.", abierto);
   }
 
   if (/\b(factura|facturas|facturan|facturacion)\b/.test(texto)) {
