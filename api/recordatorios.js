@@ -61,7 +61,7 @@ export default async function handler(req, res) {
 
 // "iPhone 18 Pro Max borgona" → "iPhone 18 Pro Max Borgoña".
 export function lindo(modelo) {
-  return String(modelo || "").replace(/\bborgona\b/gi, "borgoña").replace(/(^|\s)([a-zñ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bIphone\b/g, "iPhone").replace(/\bIpad\b/g, "iPad").replace(/\b(\d+)Gb\b/gi, "$1GB");
+  return String(modelo || "").replace(/\bborgona\b/gi, "borgoña").replace(/(\s)([a-zñ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bIphone\b/g, "iPhone").replace(/\bIpad\b/g, "iPad").replace(/\b(\d+)Gb\b/gi, "$1GB");
 }
 
 function mensaje(r) {
