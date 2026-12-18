@@ -1,4 +1,4 @@
-import { guardarCampo, hayManychat, marcaActual, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
+import { contexto, guardarCampo, hayManychat, marcaActual, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
 
 // api/bot-consulta.js — Respuestas del bot de WhatsApp (ManyChat) de Dr.iPhone.
 //
@@ -105,7 +105,15 @@ const PALABRAS_VACIAS = new Set([
   "usado", "usados", "usada", "gb", "tb", "apple", "iphone", "iphones", "gracias",
 ]);
 
-export default async function handler(req, res) {
+// /api/bot-usados (cuenta @iphoneusados.nqn) llega acá con ?marca=usados (ver vercel.json):
+// misma lógica, pero solo usados, links de la web de usados y su propia cuenta de ManyChat.
+// Va en este mismo archivo porque el plan Hobby de Vercel permite hasta 12 funciones.
+export default function handler(req, res) {
+  if (req.query?.marca === "usados") return contexto.run({ marca: "usados" }, () => atender(req, res));
+  return atender(req, res);
+}
+
+async function atender(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });

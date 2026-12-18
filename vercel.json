@@ -4,6 +4,10 @@
   "outputDirectory": "public",
   "routes": [
     {
+      "src": "/api/bot-usados",
+      "dest": "/api/bot-consulta?marca=usados"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/api/$1"
     },
