@@ -1,4 +1,4 @@
-import { guardarCampo, hayManychat, mandarFlujo, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
+import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
 
 // api/bot-consulta.js — Respuestas del bot de WhatsApp (ManyChat) de Dr.iPhone.
 //
@@ -47,8 +47,6 @@ const TIMBRE = "Tocá el timbre negro por favor, ya te van a atender.";
 // Después de estos no se contesta un audio, foto o mensaje repetido: ya se le contestó,
 // lo atiende una persona o no hace falta (un sticker después de "gracias").
 const SIN_AVISO_MEDIA = new Set(["media", "canje_media", "humano", "canje_recibido", "reparacion", "fotos", "factura", "mayorista", "cierre", "llegada", "error"]);
-// Flujo de ManyChat "Aviso canje (no tocar)": solo avisa a los admins que entró un canje para cotizar.
-const CANJE_FLOW_NS = process.env.CANJE_FLOW_NS || "";
 
 // El id del contacto va en el link para que Calendly lo devuelva al sacar el turno
 // (api/calendly-webhook.js) y se le ponga la etiqueta "Turno compra".
@@ -126,7 +124,7 @@ export default async function handler(req, res) {
       await Promise.all([
         registrarConsulta(respuesta, registro, q, contacto, nombre),
         etiquetarAvisar(contacto, respuesta, registro),
-        avisarCanje(contacto, respuesta, registro, nombre),
+        avisarCanje(contacto, respuesta, registro),
       ]);
     }
     return res.status(200).json(respuesta);
@@ -1020,18 +1018,16 @@ async function etiquetarAvisar(contacto, respuesta, registro) {
   }
 }
 
-// Entró un canje para cotizar: guarda el resumen en bot_canje y manda el flujo que
-// avisa a los admins en la app de ManyChat. La etiqueta "Canje por cotizar" se saca y
-// se vuelve a poner para que también sirva de disparador de una regla de ManyChat.
-async function avisarCanje(contacto, respuesta, registro, nombre = "") {
+// Entró un canje para cotizar: pone la etiqueta "Canje por cotizar". La regla de ManyChat
+// "Aviso canje para cotizar (no tocar)" avisa al equipo (push en la app y mail) cada vez
+// que se aplica; por eso primero se saca, para que vuelva a avisar si manda otro equipo.
+async function avisarCanje(contacto, respuesta, registro) {
   if (!contacto || !hayManychat() || respuesta.tipo !== "canje_recibido" || !registro?.canje) return;
   try {
     await Promise.race([
       (async () => {
-        await guardarCampo(contacto, "bot_canje", `${registro.modelo || "Equipo sin reconocer"}${nombre ? ` — ${nombre}` : ""}`);
         await quitarEtiqueta(contacto, "Canje por cotizar").catch(() => {});
         await ponerEtiqueta(contacto, "Canje por cotizar");
-        if (CANJE_FLOW_NS) await mandarFlujo(contacto, CANJE_FLOW_NS);
       })(),
       new Promise((resolve) => setTimeout(resolve, 3500)),
     ]);
