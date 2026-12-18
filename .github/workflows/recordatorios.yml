@@ -1,0 +1,13 @@
+name: Recordatorios de turno
+# Cada 15 minutos en horario de local (9:30 a 18:30 de Argentina = 12:30 a 21:30 UTC).
+# El endpoint revisa solo si el local está abierto y a quién le corresponde.
+on:
+  schedule:
+    - cron: "*/15 12-21 * * 1-6"
+  workflow_dispatch: {}
+jobs:
+  recordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 60 https://www.iphoneneuquen.com/api/recordatorios

@@ -1,4 +1,4 @@
-import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta } from "./_manychat.js";
+import { guardarCampo, hayManychat, mandarFlujo, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
 
 // api/bot-consulta.js — Respuestas del bot de WhatsApp (ManyChat) de Dr.iPhone.
 //
@@ -44,10 +44,15 @@ const VER_WEB = `Todo el stock actualizado, con precios y fotos, está en la web
 
 Cuando elijas, tocá *Consultar por WhatsApp* en el equipo o escribime el modelo (por ejemplo *iPhone 17 256GB*). Si ya sabés lo que querés, escribí *turno*.`;
 const TIMBRE = "Tocá el timbre negro por favor, ya te van a atender.";
+// Después de estos no se contesta un audio, foto o mensaje repetido: ya se le contestó,
+// lo atiende una persona o no hace falta (un sticker después de "gracias").
+const SIN_AVISO_MEDIA = new Set(["media", "canje_media", "humano", "canje_recibido", "reparacion", "fotos", "factura", "mayorista", "cierre", "llegada", "error"]);
+// Flujo de ManyChat "Aviso canje (no tocar)": solo avisa a los admins que entró un canje para cotizar.
+const CANJE_FLOW_NS = process.env.CANJE_FLOW_NS || "";
 
 // El id del contacto va en el link para que Calendly lo devuelva al sacar el turno
 // (api/calendly-webhook.js) y se le ponga la etiqueta "Turno compra".
-const turnoCompra = (contacto) => `Para sacar tu turno podés hacerlo desde este link:
+export const turnoCompra = (contacto) => `Para sacar tu turno podés hacerlo desde este link:
 https://calendly.com/driphoneneuquen/compra-directa${contacto ? `?utm_content=${contacto}` : ""}
 
 En caso de encontrarse ocupado el horario, consultar para un sobreturno. Normalmente no hay inconvenientes.`;
@@ -121,6 +126,7 @@ export default async function handler(req, res) {
       await Promise.all([
         registrarConsulta(respuesta, registro, q, contacto, nombre),
         etiquetarAvisar(contacto, respuesta, registro),
+        avisarCanje(contacto, respuesta, registro, nombre),
       ]);
     }
     return res.status(200).json(respuesta);
@@ -194,7 +200,14 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   // Sin texto o igual al mensaje anterior: ManyChat repite el último texto cuando el
   // cliente manda fotos, audios o stickers. No se contesta para no repetir respuestas.
+  // Se contesta una sola vez (hasta que vuelva a escribir) y nunca si ya lo atiende una persona.
   if (!texto || texto === normalizar(extra.ultimo)) {
+    if (previo === "canje" || previo === "canje_reintento") {
+      return salida("canje_media", `No puedo ver fotos ni escuchar audios 🙏 Para cotizar tu iPhone necesito los datos escritos.\n\n${FORMATO_CANJE}`, abierto);
+    }
+    if (!SIN_AVISO_MEDIA.has(previo)) {
+      return salida("media", `Si me mandaste un audio o una foto, no los puedo ver 🙏 ¿Me lo escribís?\n\n${AVISO_PERSONA}`, abierto);
+    }
     return { ...salida(previo || "sin_texto", "", abierto), enviar: "no" };
   }
 
@@ -231,10 +244,10 @@ async function responderSinContexto(q, ahora, previo, extra) {
   // Si el mensaje anterior pidió los datos del canje, este mensaje son esos datos.
   // Después de pedirle los datos del canje: si se reconoce el modelo, se guardan los datos
   // para cotizar; si no, se le vuelve a mostrar el formato una sola vez.
-  if (previo === "canje" || previo === "canje_reintento" || texto === "canje recibido") {
+  if (previo === "canje" || previo === "canje_reintento" || previo === "canje_media" || texto === "canje recibido") {
     const datos = datosCanje(texto);
     if (noTomamos(datos.clave)) return salida("canje_no", mensajeNoTomamos(datos.modelo), abierto);
-    if (!datos.modelo && previo === "canje") {
+    if (!datos.modelo && (previo === "canje" || previo === "canje_media")) {
       return salida("canje_reintento", `No llegué a ver el modelo 🙏 ${FORMATO_CANJE}`, abierto);
     }
     return { ...salida("canje_recibido", mensajeCanjeRecibido(abierto, datos), abierto, true), registro: registroCanje(datos, q, extra.contacto) };
@@ -973,6 +986,8 @@ const MOTIVOS = {
   canje_recibido: "Datos de canje",
   canje_reintento: "Canje",
   canje_no: "Canje (modelo que no tomamos)",
+  canje_media: "Audio o foto",
+  media: "Audio o foto",
   fotos: "Pide fotos",
   accesorios: "Accesorios / qué incluye",
   factura: "Factura",
@@ -1002,6 +1017,26 @@ async function etiquetarAvisar(contacto, respuesta, registro) {
     ]);
   } catch (e) {
     console.error("bot-consulta avisar error:", e);
+  }
+}
+
+// Entró un canje para cotizar: guarda el resumen en bot_canje y manda el flujo que
+// avisa a los admins en la app de ManyChat. La etiqueta "Canje por cotizar" se saca y
+// se vuelve a poner para que también sirva de disparador de una regla de ManyChat.
+async function avisarCanje(contacto, respuesta, registro, nombre = "") {
+  if (!contacto || !hayManychat() || respuesta.tipo !== "canje_recibido" || !registro?.canje) return;
+  try {
+    await Promise.race([
+      (async () => {
+        await guardarCampo(contacto, "bot_canje", `${registro.modelo || "Equipo sin reconocer"}${nombre ? ` — ${nombre}` : ""}`);
+        await quitarEtiqueta(contacto, "Canje por cotizar").catch(() => {});
+        await ponerEtiqueta(contacto, "Canje por cotizar");
+        if (CANJE_FLOW_NS) await mandarFlujo(contacto, CANJE_FLOW_NS);
+      })(),
+      new Promise((resolve) => setTimeout(resolve, 3500)),
+    ]);
+  } catch (e) {
+    console.error("bot-consulta aviso canje error:", e);
   }
 }
 

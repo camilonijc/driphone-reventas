@@ -98,3 +98,15 @@ export function normalizarTelefono(texto) {
   }
   return d.length === 10 ? `549${d}` : d;
 }
+
+// Manda un texto libre por WhatsApp. Solo funciona dentro de las 24 horas desde el
+// último mensaje del cliente (fuera de esa ventana hay que usar una plantilla).
+export function mandarTexto(contacto, texto) {
+  return llamar("/sending/sendContent", {
+    method: "POST",
+    body: {
+      subscriber_id: Number(contacto),
+      data: { version: "v2", content: { type: "whatsapp", messages: [{ type: "text", text: texto }] } },
+    },
+  });
+}
