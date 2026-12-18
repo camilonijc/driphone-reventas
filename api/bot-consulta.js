@@ -1,4 +1,4 @@
-import { guardarCampo, hayManychat, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
+import { guardarCampo, hayManychat, marcaActual, normalizarTelefono, ponerEtiqueta, quitarEtiqueta } from "./_manychat.js";
 
 // api/bot-consulta.js — Respuestas del bot de WhatsApp (ManyChat) de Dr.iPhone.
 //
@@ -117,7 +117,8 @@ export default async function handler(req, res) {
   const telefono = normalizarTelefono(tel);
 
   try {
-    const { registro, ...respuesta } = await responder(q, new Date(), previo, { ultimo, modelo: modeloPrevio, contacto });
+    const r0 = await responder(q, new Date(), previo, { ultimo, modelo: modeloPrevio, contacto });
+    const { registro, ...respuesta } = marcaActual() === "usados" ? await adaptarUsados(r0) : r0;
     // ManyChat guarda tel en bot_tel: sirve para encontrar al contacto cuando saca turno.
     if (telefono) respuesta.tel = telefono;
     if (req.method === "POST") {
@@ -231,7 +232,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
   if (deWeb) return responderDesdeWeb(deWeb, abierto);
 
   // Link de la bio de Instagram @iphoneusados.nqn: "Hola! Vengo de la cuenta de usados".
-  if (/\bvengo de (la cuenta de )?(los )?usados\b|\bvengo de iphoneusados\b/.test(texto)) return responderIgUsados(abierto, /pesos|ars/.test(texto));
+  if (/\bvengo de (la cuenta de )?(los )?usados\b|\bvengo de iphoneusados\b/.test(texto) || (marcaActual() === "usados" && /\bvengo de (instagram|ig|insta)\b/.test(texto))) return responderIgUsados(abierto, /pesos|ars/.test(texto));
 
   // Después de ofrecerle el turno: si dice que sí, se manda el link. Si escribe otra
   // cosa, se analiza el mensaje normalmente.
@@ -423,6 +424,11 @@ function esNegativo(texto) {
 // "Hola Dr.iPhone! 👋 Me interesa el 17 256GB BLACK. ¿Está disponible?" (botones de la
 // web, nuevos y usados) o "Hola Dr.iPhone! Quiero consultar." (botón general).
 export function mensajeDeWeb(texto) {
+  // Web de usados: "Hola! Me interesa el iPhone 15 128GB Azul (batería 100%) que vi en la web."
+  if (/^hola\b.*\bme interesa\b.*\bque vi en la web\b/.test(texto)) {
+    const u = texto.match(/me interesa (?:el |la )?(.+?)(?: que vi en la web)/);
+    return u ? { producto: u[1].replace(/[^a-z0-9% ]/g, " ").replace(/\s+/g, " ").trim(), usado: true } : null;
+  }
   if (!/^hola dr ?iphone\b/.test(texto)) return null;
   const m = texto.match(/me interesa (?:el |la )?(.+?)(?: esta disponible|$)/);
   if (m) return { producto: m[1].replace(/[^a-z0-9% ]/g, " ").replace(/\s+/g, " ").trim(), usado: /\bbateria\b/.test(m[1]) };
@@ -474,6 +480,43 @@ async function responderDesdeWeb(web, abierto) {
     console.error("bot-consulta web stock error:", e);
     return { ...salida("web_turno", `¡Hola! Gracias por escribirnos desde la web 👋\n\n${pregunta}`, abierto), modelo: contextoDe(consulta) };
   }
+}
+
+// ===== Cuenta de usados (@iphoneusados.nqn, WhatsApp 299 332-1815) =====
+// Cuando ande el dominio propio, cambiar a "iphoneusadosnqn.com.ar".
+export const WEB_USADOS = process.env.WEB_USADOS || "iphoneusados-nqn.vercel.app";
+const WA_DRIPHONE = "wa.me/5492993286202";
+
+// Pasa una respuesta del bot de Dr.iPhone al tono y los links de la cuenta de usados.
+export function textoUsados(t) {
+  return String(t || "")
+    .replace(/Soy el asistente virtual de Dr\.?iPhone/g, "Soy el asistente de *usados.* · iPhone usados en Neuquén")
+    .replace(/tocá \*Consultar por WhatsApp\* en el equipo/g, "tocá *Lo quiero* en el equipo")
+    .replace(/Gracias por escribirnos desde @iphoneusados\.nqn/g, "Gracias por escribirnos")
+    .replace(/\n?• Nuevos: www\.iphoneneuquen\.com\/nuevos/g, "")
+    .replace(/• Usados: www\.iphoneneuquen\.com\/usados/g, `• ${WEB_USADOS}`)
+    .replace(/www\.iphoneneuquen\.com\/canje/g, `${WEB_USADOS}/#canje`)
+    .replace(/www\.iphoneneuquen\.com\/(usados|nuevos)/g, WEB_USADOS)
+    .replace(/www\.iphoneneuquen\.com/g, WEB_USADOS)
+    .replace(/Dr\.?iPhone/g, "usados.");
+}
+
+// Adapta la respuesta y, si buscó un modelo que solo hay nuevo, le pasa el contacto de Dr.iPhone.
+async function adaptarUsados(r) {
+  const out = { ...r, respuesta: textoUsados(r.respuesta) };
+  const clave = r.registro && !r.registro.canje ? r.modelo : "";
+  if (clave && clave !== "-" && r.registro?.stock !== "Sí") {
+    try {
+      const { nuevosOcultos = [] } = await leerStock();
+      const nuevo = estadoDeBusqueda(clave, nuevosOcultos, []);
+      if (nuevo && nuevo.stock === "Sí") {
+        out.respuesta += `\n\nSi lo buscás *nuevo y sellado*, lo tiene Dr.iPhone (mismo local): ${WA_DRIPHONE}`;
+      }
+    } catch (e) {
+      console.error("bot-usados nuevos error:", e);
+    }
+  }
+  return out;
 }
 
 function salida(tipo, respuesta, abierto = false, deriva = false) {
@@ -905,7 +948,10 @@ async function leerStock() {
   ]);
   const nuevos = parsearNuevos(filasNuevos);
   const usados = parsearUsados(filasUsados);
-  return { nuevos, usados, cotizaciones: cotizacionesDe(nuevos, usados) };
+  const cotizaciones = cotizacionesDe(nuevos, usados);
+  // En la cuenta de usados no se ofrecen equipos nuevos (se derivan a Dr.iPhone).
+  if (marcaActual() === "usados") return { nuevos: [], usados, cotizaciones, nuevosOcultos: nuevos };
+  return { nuevos, usados, cotizaciones };
 }
 
 // Nuevos: la web usa la cotización de la primera fila "Disponible" de Stock_Web para todo.
@@ -1089,6 +1135,8 @@ async function escribirRegistro(respuesta, registro, mensaje, contacto = "", nom
     registro && !registro.canje && respuesta.modelo && respuesta.modelo !== "-" ? respuesta.modelo : "",
     // K: nombre del contacto, para la lista de seguimiento del panel.
     textoSeguro(String(nombre || "").slice(0, 40)),
+    // L: marca (vacío = Dr.iPhone; "usados" = cuenta @iphoneusados.nqn).
+    marcaActual() === "usados" ? "usados" : "",
   ];
   await enviarFila(fila);
 }

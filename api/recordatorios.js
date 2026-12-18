@@ -12,7 +12,7 @@
 // No necesita clave: solo manda los recordatorios que ya corresponden, y cada uno una vez.
 
 import { enviarFila, estaAbierto, estadoDeBusqueda, fechaHoraArgentina, leerStock, turnoCompra } from "./bot-consulta.js";
-import { hayManychat, mandarTexto } from "./_manychat.js";
+import { contexto, hayManychat, mandarTexto } from "./_manychat.js";
 
 const HORAS_ESPERA = 2;
 const HORAS_MAX = 22; // la ventana de WhatsApp es de 24 h desde el último mensaje del cliente
@@ -43,8 +43,9 @@ export default async function handler(req, res) {
     const resultado = { enviados: 0, errores: 0 };
     for (const r of lista.slice(0, MAX_POR_VEZ)) {
       try {
-        await mandarTexto(r.contacto, mensaje(r));
-        await enviarFila([...fechaHoraArgentina(new Date()), MOTIVO, r.modelo, r.stock, "No", "Abierto", "", r.contacto, r.clave, r.nombre]);
+        // Cada contacto se escribe desde la cuenta de ManyChat de su marca.
+        await contexto.run({ marca: r.marca || "driphone" }, () => mandarTexto(r.contacto, mensaje(r)));
+        await enviarFila([...fechaHoraArgentina(new Date()), MOTIVO, r.modelo, r.stock, "No", "Abierto", "", r.contacto, r.clave, r.nombre, r.marca === "usados" ? "usados" : ""]);
         resultado.enviados++;
       } catch (e) {
         console.error("recordatorio error:", r.contacto, e.message);
@@ -70,7 +71,7 @@ function mensaje(r) {
 }
 
 async function leerEstadisticas() {
-  const rango = encodeURIComponent("Estadisticas_Bot!A2:K");
+  const rango = encodeURIComponent("Estadisticas_Bot!A2:L");
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${process.env.SHEET_ID}/values/${rango}?valueRenderOption=UNFORMATTED_VALUE&key=${process.env.GOOGLE_API_KEY}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Google Sheets respondió ${r.status}`);
@@ -97,7 +98,7 @@ export function elegirRecordatorios(filas, stock, ahora = new Date(), revisar = 
   filas.forEach((r, i) => {
     const contacto = String(r[8] || "").trim();
     if (!/^\d+$/.test(contacto)) return;
-    const f = { orden: i, ts: momento(r[0], r[1]), motivo: String(r[2] || ""), modelo: String(r[3] || ""), stock: String(r[4] || ""), deriva: String(r[5] || ""), contacto, clave: String(r[9] || "").trim(), nombre: String(r[10] || "").trim() };
+    const f = { orden: i, ts: momento(r[0], r[1]), motivo: String(r[2] || ""), modelo: String(r[3] || ""), stock: String(r[4] || ""), deriva: String(r[5] || ""), contacto, clave: String(r[9] || "").trim(), nombre: String(r[10] || "").trim(), marca: String(r[11] || "").trim() === "usados" ? "usados" : "" };
     if (!f.ts || t - f.ts > DIAS_SIN_REPETIR * 86400000) return;
     if (!porContacto.has(contacto)) porContacto.set(contacto, []);
     porContacto.get(contacto).push(f);
@@ -115,9 +116,9 @@ export function elegirRecordatorios(filas, stock, ahora = new Date(), revisar = 
     if (delCliente.some((f) => f.deriva === "Sí" && t - f.ts < 24 * 3600000)) continue;
     const consulta = [...delCliente].reverse().find((f) => f.motivo === "Consulta de producto" && (f.stock === "Sí" || f.stock === "Solo usado") && /(^|;)(i|c)=/.test(f.clave) && t - f.ts <= HORAS_MAX * 3600000);
     if (!consulta) continue;
-    const hoy = revisar(consulta.clave, stock.nuevos, stock.usados);
+    const hoy = revisar(consulta.clave, consulta.marca === "usados" ? [] : stock.nuevos, stock.usados);
     if (!hoy || !hoy.modelo || (hoy.stock !== "Sí" && hoy.stock !== "Solo usado")) continue;
-    lista.push({ contacto, clave: consulta.clave, nombre: consulta.nombre || ultimo.nombre, modelo: hoy.modelo || consulta.modelo, stock: hoy.stock, cuando: new Date(consulta.ts).toISOString() });
+    lista.push({ contacto, marca: consulta.marca, clave: consulta.clave, nombre: consulta.nombre || ultimo.nombre, modelo: hoy.modelo || consulta.modelo, stock: hoy.stock, cuando: new Date(consulta.ts).toISOString() });
   }
   return lista;
 }

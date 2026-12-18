@@ -73,7 +73,7 @@ function autorizado(req) {
 }
 
 async function leerEstadisticas() {
-  const rango = encodeURIComponent("Estadisticas_Bot!A2:K");
+  const rango = encodeURIComponent("Estadisticas_Bot!A2:L");
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${process.env.SHEET_ID}/values/${rango}?valueRenderOption=UNFORMATTED_VALUE&key=${process.env.GOOGLE_API_KEY}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Google Sheets respondió ${r.status}`);
@@ -81,7 +81,7 @@ async function leerEstadisticas() {
 }
 
 // Columnas: A fecha (número), B hora, C motivo, D modelo, E stock, F deriva, G abierto,
-// H texto, I contacto, J clave de búsqueda, K nombre.
+// H texto, I contacto, J clave de búsqueda, K nombre, L marca ("usados" o vacío).
 export function elegirAvisos(filas, stock, hoy, dias = DIAS_VIGENCIA) {
   const recientes = filas
     .map((r, i) => ({
@@ -93,8 +93,10 @@ export function elegirAvisos(filas, stock, hoy, dias = DIAS_VIGENCIA) {
       contacto: String(r[8] || "").trim(),
       clave: String(r[9] || "").trim(),
       nombre: String(r[10] || "").trim(),
+      marca: String(r[11] || "").trim(),
     }))
-    .filter((f) => f.contacto && /^\d+$/.test(f.contacto) && f.fecha >= hoy - dias);
+    // Los contactos de la cuenta de usados no reciben este aviso (es otra cuenta de ManyChat).
+    .filter((f) => f.contacto && /^\d+$/.test(f.contacto) && f.fecha >= hoy - dias && f.marca !== "usados");
 
   const porContacto = new Map();
   for (const f of recientes) {

@@ -3,17 +3,25 @@
 //
 // Variable de entorno: MANYCHAT_TOKEN (Configuración → API → token de la cuenta).
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 const API = "https://api.manychat.com/fb";
 
+// Marca de la consulta en curso: "driphone" (por defecto) o "usados" (api/bot-usados.js).
+// Cada marca tiene su cuenta de ManyChat y su token: MANYCHAT_TOKEN y MANYCHAT_TOKEN_USADOS.
+export const contexto = new AsyncLocalStorage();
+export const marcaActual = () => contexto.getStore()?.marca || "driphone";
+const token = () => (marcaActual() === "usados" ? process.env.MANYCHAT_TOKEN_USADOS : process.env.MANYCHAT_TOKEN);
+
 export function hayManychat() {
-  return Boolean(process.env.MANYCHAT_TOKEN);
+  return Boolean(token());
 }
 
 async function llamar(ruta, { method = "GET", body } = {}) {
   const r = await fetch(`${API}${ruta}`, {
     method,
     headers: {
-      Authorization: `Bearer ${process.env.MANYCHAT_TOKEN}`,
+      Authorization: `Bearer ${token()}`,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
