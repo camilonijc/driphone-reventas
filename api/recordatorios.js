@@ -59,9 +59,14 @@ export default async function handler(req, res) {
   }
 }
 
+// "iPhone 18 Pro Max borgona" → "iPhone 18 Pro Max Borgoña".
+export function lindo(modelo) {
+  return String(modelo || "").replace(/\bborgona\b/gi, "borgoña").replace(/(^|\s)([a-zñ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bIphone\b/g, "iPhone").replace(/\bIpad\b/g, "iPad").replace(/\b(\d+)Gb\b/gi, "$1GB");
+}
+
 function mensaje(r) {
   // Sin el nombre: en WhatsApp muchos perfiles no tienen el nombre real.
-  return `¡Hola! 👋 ¿Pudiste pensarlo? El *${r.modelo}* que consultaste sigue disponible.\n\nSi querés venir a verlo, reservá tu turno acá:\n${turnoCompra(r.contacto).split("\n")[1]}\n\nSi ya lo resolviste, ignorá este mensaje 🙌`;
+  return `¡Hola! 👋 ¿Pudiste pensarlo? El *${lindo(r.modelo)}* que consultaste sigue disponible.\n\nSi querés venir a verlo, reservá tu turno acá:\n${turnoCompra(r.contacto).split("\n")[1]}\n\nSi ya lo resolviste, ignorá este mensaje 🙌`;
 }
 
 async function leerEstadisticas() {
