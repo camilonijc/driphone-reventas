@@ -230,12 +230,15 @@ async function responderSinContexto(q, ahora, previo, extra) {
   const deWeb = mensajeDeWeb(texto);
   if (deWeb) return responderDesdeWeb(deWeb, abierto);
 
+  // Link de la bio de Instagram @iphoneusados.nqn: "Hola! Vengo de la cuenta de usados".
+  if (/\bvengo de (la cuenta de )?(los )?usados\b|\bvengo de iphoneusados\b/.test(texto)) return responderIgUsados(abierto, /pesos|ars/.test(texto));
+
   // Después de ofrecerle el turno: si dice que sí, se manda el link. Si escribe otra
   // cosa, se analiza el mensaje normalmente.
-  if ((previo === "web_turno" || previo === "inmediata") && esAfirmativo(texto)) {
+  if ((previo === "web_turno" || previo === "inmediata" || previo === "ig_usados") && esAfirmativo(texto)) {
     return salida("comprar", `${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
   }
-  if ((previo === "web_turno" || previo === "inmediata") && esNegativo(texto)) {
+  if ((previo === "web_turno" || previo === "inmediata" || previo === "ig_usados") && esNegativo(texto)) {
     return { ...salida("cierre", "", abierto), enviar: "no" };
   }
 
@@ -425,6 +428,21 @@ export function mensajeDeWeb(texto) {
   if (m) return { producto: m[1].replace(/[^a-z0-9% ]/g, " ").replace(/\s+/g, " ").trim(), usado: /\bbateria\b/.test(m[1]) };
   if (/quiero consultar/.test(texto)) return { producto: "", usado: /\busad/.test(texto) };
   return null;
+}
+
+// Viene de la cuenta de Instagram de usados: se le muestran los usados en stock, del
+// más barato al más caro, y se le ofrece el turno.
+async function responderIgUsados(abierto, pesos = false) {
+  const cierre = "Si te interesa alguno, escribime el modelo o respondé *sí* y te paso el link para sacar turno y venir a verlo.";
+  try {
+    const { usados } = await leerStock();
+    const disp = usados.filter((f) => f.disponible && f.precio > 0).sort((a, b) => a.precio - b.precio).slice(0, 10);
+    if (!disp.length) return { ...salida("ig_usados", `¡Hola! Gracias por escribirnos desde @iphoneusados.nqn 👋\n\nAhora no tenemos usados en stock, pero entran seguido. Contame qué modelo buscás y te avisamos.`, abierto), registro: { modelo: "Usados (IG)", stock: "No" } };
+    return { ...salida("ig_usados", `¡Hola! Gracias por escribirnos desde @iphoneusados.nqn 👋\n\nEstos son los usados que tenemos hoy, todos revisados y con garantía:\n\n${armarLista(disp, pesos)}\n\n${cierre}`, abierto), registro: { modelo: "Usados (IG)", stock: "Sí" } };
+  } catch (e) {
+    console.error("bot-consulta ig usados error:", e);
+    return { ...salida("ig_usados", `¡Hola! Gracias por escribirnos desde @iphoneusados.nqn 👋\n\nMirá los usados que tenemos hoy en www.iphoneneuquen.com/usados\n\n${cierre}`, abierto), registro: { modelo: "Usados (IG)", stock: "" } };
+  }
 }
 
 async function responderDesdeWeb(web, abierto) {
@@ -999,6 +1017,7 @@ const MOTIVOS = {
   pide_modelo: "Consulta de producto",
   reparacion: "Reparación",
   web_turno: "Viene de la web",
+  ig_usados: "Viene de IG usados",
   inmediata: "Consulta de producto",
 };
 
