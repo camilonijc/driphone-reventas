@@ -506,6 +506,11 @@ export function textoUsados(t) {
     .replace(/www\.iphoneneuquen\.com\/canje/g, `${WEB_USADOS}/#canje`)
     .replace(/www\.iphoneneuquen\.com\/(usados|nuevos)/g, WEB_USADOS)
     .replace(/www\.iphoneneuquen\.com/g, WEB_USADOS)
+    // En la cuenta de usados no se habla de "nuevo": se responde directo con los usados.
+    .replace(/(En nuevo no (tengo|tenemos) [^.]*\.|El [^.]* ya no se fabrica, así que nuevo no lo tenemos\.) Pero sí tenemos usado:/g, "¡Sí! Esto es lo que tenemos:")
+    .replace(/El ([^.]*) ya no se fabrica, así que nuevo no lo tenemos, y usado tampoco hay ahora\./g, "Ahora no tenemos el $1.")
+    .replace(/, ni nuevo ni usado\./g, ".")
+    .replace(/\*Usados\*\n/g, "")
     .replace(/Dr\.?iPhone/g, "usados.");
 }
 
