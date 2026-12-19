@@ -13,8 +13,8 @@ import { enviarFila, fechaHoraArgentina } from "./bot-consulta.js";
 import { datosContacto, guardarCampo, llamarManychat, mandarFlujo, normalizarTelefono, buscarPorTelefono } from "./_manychat.js";
 
 // Flujos de ManyChat que empiezan con la plantilla de WhatsApp aprobada.
-export const FLOW_LISTA = process.env.LISTA_REV_FLOW_NS || "";
-export const FLOW_AVISO = process.env.AVISO_REV_FLOW_NS || "";
+export const FLOW_LISTA = process.env.LISTA_REV_FLOW_NS || "content20261219153133_041163";
+export const FLOW_AVISO = process.env.AVISO_REV_FLOW_NS || "content20261219153249_548875";
 export const MOTIVO_LISTA = "Revendedores: lista";
 export const MOTIVO_AVISO = "Revendedores: aviso";
 const HORA_LISTA = 9 * 60 + 30; // 9:30
