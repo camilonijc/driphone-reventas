@@ -235,7 +235,7 @@ async function responderSinContexto(q, ahora, previo, extra) {
   }
 
   // Sorteo de fin de año: "SORTEO" (o "quiero participar") anota al contacto.
-  if (texto.length <= 80 && /\b(sorteo|sortean|sorteos|quiero participar|participo|participar)\b/.test(texto)) {
+  if (SORTEO.activo && texto.length <= 80 && /\b(sorteo|sortean|sorteos|quiero participar|participo|participar)\b/.test(texto)) {
     return salida(ahora.getTime() < SORTEO.hasta ? "sorteo" : "sorteo_fin", ahora.getTime() < SORTEO.hasta ? mensajeSorteo() : SORTEO_TERMINADO, abierto);
   }
 
@@ -1061,6 +1061,8 @@ export function estaAbierto(fecha) {
 
 // Sorteo de fin de año (AirPods 4). Se participa siguiendo las dos cuentas y escribiendo SORTEO.
 export const SORTEO = {
+  // En standby hasta que el WhatsApp de usados esté activo. Para lanzarlo: SORTEO_ACTIVO=si en Vercel (o true acá).
+  activo: process.env.SORTEO_ACTIVO === "si",
   hasta: Date.UTC(2027, 0, 1, 3, 0), // 31/12/2026 23:59 de Argentina
   premio: "unos AirPods 4 nuevos y sellados",
   cuentas: process.env.SORTEO_CUENTAS || "@iphoneusados.nqn y a Dr.iPhone",
