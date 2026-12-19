@@ -20,6 +20,8 @@ export const MOTIVO_AVISO = "Revendedores: aviso";
 const HORA_LISTA = 9 * 60 + 30; // 9:30
 const HORA_FIN = 20 * 60; // después de las 20 no se manda nada
 const AVISO_VIGENCIA_H = 10;
+// La lista diaria arranca a salir sola desde esta fecha (serial de planilla; 46377 = lun 21/12/2026).
+const LISTA_DESDE = Number(process.env.LISTA_REV_DESDE || 46377);
 
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 async function leer(rango) {
@@ -43,9 +45,9 @@ export async function leerRevendedores() {
 }
 
 export async function leerAvisos() {
-  const filas = await leer("Avisos_Revendedores!A2:E500").catch(() => []);
+  const filas = await leer("Avisos_Revendedores!A2:F500").catch(() => []);
   return filas
-    .map((r) => ({ id: String(r[0] || "").trim(), fecha: String(r[1] || "").trim(), hora: String(r[2] || "").trim(), texto: limpiarAviso(r[3]), estado: String(r[4] || "").trim() }))
+    .map((r) => ({ id: String(r[0] || "").trim(), fecha: String(r[1] || "").trim(), hora: String(r[2] || "").trim(), texto: limpiarAviso(r[3]), estado: String(r[4] || "").trim(), solo: String(r[5] || "").trim().toUpperCase() }))
     .filter((a) => a.id && a.texto && !/cancel/i.test(a.estado));
 }
 
@@ -155,13 +157,14 @@ export function pendientes({ filas, revs, avisos, ahora = new Date() }) {
   const hechas = new Set(filas.filter((f) => String(f[2] || "").startsWith("Revendedores:")).map((f) => String(f[8] || "").trim() + "|" + String(f[9] || "").trim()));
   const envios = [];
   const destinatarios = revs.filter((r) => r.recibe && r.tel);
-  if (min >= HORA_LISTA) {
+  if (min >= HORA_LISTA && hoy >= LISTA_DESDE) {
     for (const r of destinatarios) if (!hechas.has(r.tel + "|lista:" + hoy)) envios.push({ tipo: "lista", rev: r, clave: "lista:" + hoy });
   }
   const limite = ahora.getTime() - AVISO_VIGENCIA_H * 3600000;
   for (const a of avisos) {
     const t = fechaAviso(a); if (!t || t < limite) continue;
-    for (const r of destinatarios) if (!hechas.has(r.tel + "|aviso:" + a.id)) envios.push({ tipo: "aviso", rev: r, clave: "aviso:" + a.id, texto: a.texto });
+    // Columna F "solo": si tiene un código, el aviso va únicamente a ese revendedor (para pruebas).
+    for (const r of destinatarios.filter((x) => !a.solo || x.codigo.toUpperCase() === a.solo)) if (!hechas.has(r.tel + "|aviso:" + a.id)) envios.push({ tipo: "aviso", rev: r, clave: "aviso:" + a.id, texto: a.texto });
   }
   return envios;
 }
