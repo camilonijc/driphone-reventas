@@ -1081,7 +1081,7 @@ export const SORTEO = {
   bases: process.env.SORTEO_BASES || "www.iphoneneuquen.com/sorteo",
 };
 function mensajeSorteo() {
-  return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga, seguí en Instagram a ${SORTEO.cuentas}.\n\n🔥 Cada 1.000 seguidores nuevos de @iphoneusados.nqn sumamos otros AirPods 4 al sorteo. ¡Compartilo!\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
+  return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga:\n1️⃣ Seguí en Instagram a ${SORTEO.cuentas}.\n2️⃣ Compartí el posteo del sorteo en tu historia etiquetando a @iphoneusados.nqn (tu cuenta tiene que ser pública, así nos llega la mención).\n\n🔥 Cada 1.000 seguidores nuevos de @iphoneusados.nqn sumamos otros AirPods 4 al sorteo. ¡Compartilo!\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
 }
 const SORTEO_TERMINADO = "El sorteo de fin de año ya terminó 🙌 ¡Gracias por participar! Atentos a Instagram para el próximo.";
 
