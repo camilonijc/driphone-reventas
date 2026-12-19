@@ -10,12 +10,23 @@ export default async function handler(req, res) {
   const SHEET_ID = process.env.SHEET_ID;
   const API_KEY  = process.env.GOOGLE_API_KEY;
   const RANGE    = "Usados!A2:M300";
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${RANGE}?key=${API_KEY}`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?ranges=${encodeURIComponent(RANGE)}&ranges=${encodeURIComponent("Fotos_Usados!A2:G2000")}&key=${API_KEY}`;
 
   try {
     const r    = await fetch(url);
     const data = await r.json();
-    const rows = data.values || [];
+    const vr   = data.valueRanges || [];
+    const rows = (vr[0] && vr[0].values) || [];
+
+    // Fotos reales por equipo (pestaña Fotos_Usados, cargadas desde el panel):
+    // A=codigo, B=modelo, C=orden, D=file_id, E=url, F=subida, G=estado (Activa/Borrada)
+    const fotos = {};
+    ((vr[1] && vr[1].values) || []).forEach(f => {
+      const cod = String(f[0] || "").trim().toUpperCase();
+      const url = String(f[4] || "").trim();
+      if (!cod || !/^https:\/\//.test(url) || /borrad/i.test(f[6] || "")) return;
+      (fotos[cod] = fotos[cod] || []).push({ orden: parseInt(f[2], 10) || 99, url });
+    });
 
     const items = rows
       .filter(r => r[0] && r[1])
@@ -33,6 +44,7 @@ export default async function handler(req, res) {
         precio_ars_transf:parseFloat((r[10] || "0").replace(/\./g,"").replace(",",".")) || 0,
         estado:           r[11] || "Excelente",
         imagen:           r[12] || "",
+        fotos:            (fotos[String(r[0] || "").trim().toUpperCase()] || []).sort((a, b) => a.orden - b.orden).map(f => f.url),
       }));
 
     return res.status(200).json({ items });
