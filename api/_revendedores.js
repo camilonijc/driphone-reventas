@@ -20,8 +20,8 @@ export const MOTIVO_AVISO = "Revendedores: aviso";
 const HORA_LISTA = 9 * 60 + 30; // 9:30
 const HORA_FIN = 20 * 60; // después de las 20 no se manda nada
 const AVISO_VIGENCIA_H = 10;
-// La lista diaria arranca a salir sola desde esta fecha (serial de planilla; 46377 = lun 21/12/2026).
-const LISTA_DESDE = Number(process.env.LISTA_REV_DESDE || 46377);
+// La lista diaria arranca a salir sola desde esta fecha (serial de planilla; 46375 = sáb 19/12/2026).
+const LISTA_DESDE = Number(process.env.LISTA_REV_DESDE || 46375);
 
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 async function leer(rango) {
