@@ -8,6 +8,10 @@
       "dest": "/api/bot-consulta?marca=usados"
     },
     {
+      "src": "/api/lista-revendedores",
+      "dest": "/api/reventas?accion=lista"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/api/$1"
     },

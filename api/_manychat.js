@@ -34,6 +34,8 @@ async function llamar(ruta, { method = "GET", body } = {}) {
   return data.data;
 }
 
+export const llamarManychat = llamar;
+
 export function ponerEtiqueta(contacto, etiqueta) {
   return llamar("/subscriber/addTagByName", {
     method: "POST",

@@ -13,6 +13,7 @@
 
 import { enviarFila, estaAbierto, estadoDeBusqueda, fechaHoraArgentina, leerStock, turnoCompra } from "./bot-consulta.js";
 import { contexto, hayManychat, mandarTexto } from "./_manychat.js";
+import { leerAvisos, leerRevendedores, mandar as mandarRevendedor, pendientes as pendientesRevendedores } from "./_revendedores.js";
 
 const HORAS_ESPERA = 2;
 const HORAS_MAX = 22; // la ventana de WhatsApp es de 24 h desde el último mensaje del cliente
@@ -20,7 +21,7 @@ const DIAS_SIN_REPETIR = 10;
 const MAX_POR_VEZ = 25;
 const MOTIVO = "Recordatorio de turno";
 // Motivos que no son mensajes del cliente (no cuentan como "volvió a escribir").
-const DEL_SISTEMA = new Set([MOTIVO, "Aviso de ingreso", "Turno sacado"]);
+const DEL_SISTEMA = new Set([MOTIVO, "Aviso de ingreso", "Turno sacado", "Revendedores: lista", "Revendedores: aviso"]);
 
 let ultimaVez = 0;
 
@@ -32,11 +33,14 @@ export default async function handler(req, res) {
   if (!prueba) ultimaVez = +ahora;
 
   try {
-    if (!prueba && !estaAbierto(ahora)) return res.status(200).json({ salteado: "local cerrado" });
-    const [filas, stock] = await Promise.all([leerEstadisticas(), leerStock()]);
+    // Lista diaria y avisos de cambio para revendedores (no dependen del horario del local).
+    const filas = await leerEstadisticas();
+    const rev = await revendedores(filas, ahora, prueba).catch((e) => ({ error: e.message }));
+    if (!prueba && !estaAbierto(ahora)) return res.status(200).json({ salteado: "local cerrado", revendedores: rev });
+    const stock = await leerStock();
     const lista = elegirRecordatorios(filas, stock, ahora);
     if (prueba) {
-      return res.status(200).json({ prueba: true, abierto: estaAbierto(ahora), cantidad: lista.length, recordatorios: lista.map((r) => ({ nombre: r.nombre || "(sin nombre)", modelo: r.modelo, consulto: r.cuando })) });
+      return res.status(200).json({ prueba: true, revendedores: rev, abierto: estaAbierto(ahora), cantidad: lista.length, recordatorios: lista.map((r) => ({ nombre: r.nombre || "(sin nombre)", modelo: r.modelo, consulto: r.cuando })) });
     }
     if (!hayManychat()) return res.status(503).json({ error: "Falta MANYCHAT_TOKEN" });
 
@@ -53,11 +57,23 @@ export default async function handler(req, res) {
       }
     }
     console.log("recordatorios:", JSON.stringify(resultado));
-    return res.status(200).json(resultado);
+    return res.status(200).json({ ...resultado, revendedores: rev });
   } catch (e) {
     console.error("recordatorios error:", e);
     return res.status(500).json({ error: e.message });
   }
+}
+
+async function revendedores(filas, ahora, prueba) {
+  const [revs, avisos] = await Promise.all([leerRevendedores(), leerAvisos()]);
+  const envios = pendientesRevendedores({ filas, revs, avisos, ahora });
+  if (prueba) return { pendientes: envios.map((e) => ({ tipo: e.tipo, a: e.rev.nombre, texto: e.texto })) };
+  const r = { enviados: 0, errores: [] };
+  for (const e of envios.slice(0, 40)) {
+    try { await mandarRevendedor(e); r.enviados++; }
+    catch (err) { console.error("revendedores:", e.rev.nombre, err.message); r.errores.push(e.rev.nombre + ": " + err.message.slice(0, 120)); }
+  }
+  return r;
 }
 
 // "iPhone 18 Pro Max borgona" → "iPhone 18 Pro Max Borgoña".
