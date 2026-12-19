@@ -223,7 +223,7 @@ const color=(c)=>{c=String(c||"").trim();return COL[c.toLowerCase()]||(c?c[0].to
 const batCol=(n)=>n>=90?"#30d158":n>=85?"var(--g)":n>=80?"var(--am)":"var(--rd)";
 const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-let ITEMS=[], FIL="Todos", FOTOS={};
+let ITEMS=[], FIL="Todos";
 function linea(m){return m.replace(/ (Pro Max|Pro|Plus|mini)$/,"").replace(/e$/,"");}
 function chips(){
   const ls=["Todos",...new Set(ITEMS.map((p)=>linea(p.mod)))];
@@ -236,8 +236,8 @@ function pintar(){
   $("#grid").innerHTML=its.map((p)=>{
     const msg=`Hola! Me interesa el ${p.mod} ${p.cap}${p.col?" "+p.col:""} (batería ${p.bat}%) que vi en la web. ¿Está disponible?`;
     const ars=p.ars?"o $ "+Math.round(p.ars).toLocaleString("es-AR")+" efectivo":"";
-    const fs=FOTOS[p.cod]||0;
-    const gal=fs?`<div class="gal"><div class="gal-in" onscroll="galDot(this)">${Array.from({length:fs},(_,i)=>`<img src="fotos/${p.cod}-${i+1}.webp" alt="${esc(p.mod)} foto ${i+1}" loading="lazy">`).join("")}</div>${fs>1?`<div class="gal-dots">${Array.from({length:fs},(_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div><div class="gal-n">1/${fs}</div>`:""}</div>`:"";
+    const fs=p.fotos.length;
+    const gal=fs?`<div class="gal"><div class="gal-in" onscroll="galDot(this)">${p.fotos.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.mod)} foto ${i+1}" loading="lazy" referrerpolicy="no-referrer">`).join("")}</div>${fs>1?`<div class="gal-dots">${Array.from({length:fs},(_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div><div class="gal-n">1/${fs}</div>`:""}</div>`:"";
     return `<article class="card${fs?" con-foto":""}">${gal}
       <div class="top"><div><h3>${esc(p.mod)}</h3><div class="det">${esc([p.cap,p.col].filter(Boolean).join(" · "))}</div></div>
       <div class="pr">${p.usd?`<div class="usd">US$ ${p.usd.toLocaleString("es-AR")}</div><div class="ars">${ars}</div>`:'<div class="usd" style="font-size:16px">Consultar</div>'}</div></div>
@@ -246,10 +246,9 @@ function pintar(){
       <a class="btn btn-g" href="${wa(msg)}" target="_blank" rel="noopener">Lo quiero</a>
     </article>`;}).join("");
 }
-fetch("fotos/fotos.json",{cache:"no-store"}).then((r)=>r.ok?r.json():{}).catch(()=>({})).then((f)=>{FOTOS=f||{};if(ITEMS.length)pintar();});
 function galDot(el){const i=Math.round(el.scrollLeft/el.clientWidth),g=el.parentNode;g.querySelectorAll(".gal-dots i").forEach((d,j)=>d.classList.toggle("on",j===i));const n=g.querySelector(".gal-n");if(n)n.textContent=(i+1)+"/"+el.children.length;}
 fetch(API).then((r)=>r.json()).then((d)=>{
-  ITEMS=(d.items||[]).filter((p)=>/stock/i.test(p.estado_stock)&&!/no disp/i.test(p.estado_stock)).map((p)=>({cod:String(p.codigo||"").trim().toUpperCase(),
+  ITEMS=(d.items||[]).filter((p)=>/stock/i.test(p.estado_stock)&&!/no disp/i.test(p.estado_stock)).map((p)=>({cod:String(p.codigo||"").trim().toUpperCase(),fotos:(Array.isArray(p.fotos)?p.fotos:[]).filter((u)=>/^https:\/\//.test(u)).slice(0,6),
     mod:modelo(p.modelo),cap:String(p.capacidad||"").toUpperCase(),col:color(p.color),bat:parseInt(p.bateria,10)||0,
     caja:/^s/i.test(p.caja||""),gar:String(p.garantia||"").replace(/\bdias\b/i,"días"),est:p.estado||"",usd:+p.precio_usd||0,ars:+p.precio_ars_efec||0
   })).sort((a,b)=>(a.usd||1e9)-(b.usd||1e9));
