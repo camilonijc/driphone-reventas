@@ -1065,7 +1065,7 @@ export const SORTEO = {
   premio: "unos AirPods 4 nuevos y sellados",
   cuentas: process.env.SORTEO_CUENTAS || "@iphoneusados.nqn y a Dr.iPhone",
   cuando: "el sábado 2/1 en vivo por Instagram",
-  bases: process.env.SORTEO_BASES || "iphoneusados-nqn.vercel.app/sorteo.html",
+  bases: process.env.SORTEO_BASES || "www.iphoneneuquen.com/sorteo",
 };
 function mensajeSorteo() {
   return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga, seguí en Instagram a ${SORTEO.cuentas}.\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
