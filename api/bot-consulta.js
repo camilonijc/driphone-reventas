@@ -208,7 +208,9 @@ async function responderSinContexto(q, ahora, previo, extra) {
   // Sin texto o igual al mensaje anterior: ManyChat repite el último texto cuando el
   // cliente manda fotos, audios o stickers. No se contesta para no repetir respuestas.
   // Se contesta una sola vez (hasta que vuelva a escribir) y nunca si ya lo atiende una persona.
-  if (!texto || texto === normalizar(extra.ultimo)) {
+ // Un saludo repetido ("Hola" dos veces) es un saludo, no una foto: se contesta normal.
+  const esSaludo = /^(hola+|holis|buenas|buen dia|buenos dias|buenas tardes|buenas noches)\b/.test(texto) && texto.length <= 30;
+  if (!texto || (texto === normalizar(extra.ultimo) && !esSaludo)) {
     if (previo === "canje" || previo === "canje_reintento") {
       return salida("canje_media", `No puedo ver fotos ni escuchar audios 🙏 Para cotizar tu iPhone necesito los datos escritos.\n\n${FORMATO_CANJE}`, abierto);
     }
@@ -254,7 +256,9 @@ async function responderSinContexto(q, ahora, previo, extra) {
   // Si el mensaje anterior pidió los datos del canje, este mensaje son esos datos.
   // Después de pedirle los datos del canje: si se reconoce el modelo, se guardan los datos
   // para cotizar; si no, se le vuelve a mostrar el formato una sola vez.
-  if (previo === "canje" || previo === "canje_reintento" || previo === "canje_media" || texto === "canje recibido") {
+  // Un saludo o un mensaje sin nada de un iPhone corta el canje y se responde normal.
+  const pareceCanje = /\b(iphone|modelo|capacidad|bateria|gb|tb|caja|pro|max|plus|mini|\d{2})\b/.test(texto);
+  if ((previo === "canje" || previo === "canje_reintento" || previo === "canje_media" || texto === "canje recibido") && (pareceCanje || texto === "canje recibido" || !esSaludo)) {
     const datos = datosCanje(texto);
     if (noTomamos(datos.clave)) return salida("canje_no", mensajeNoTomamos(datos.modelo), abierto);
     if (!datos.modelo && (previo === "canje" || previo === "canje_media")) {
