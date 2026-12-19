@@ -124,6 +124,17 @@ async function atender(req, res) {
   const contacto = id.match(/^\d+$/)?.[0] || "";
   const telefono = normalizarTelefono(tel);
 
+  // Botón "Ver lista" de la plantilla diaria para revendedores (solo Dr.iPhone).
+  if (marcaActual() !== "usados" && /^ver (la )?lista$/i.test(q.trim()) && (contacto || telefono)) {
+    try {
+      const { esRevendedor, armarLista } = await import("./_revendedores.js");
+      if (await esRevendedor(contacto, telefono)) {
+        const lista = (await armarLista(new Date())) || "Ahora no pude armar la lista, probá en un ratito 🙏";
+        return res.status(200).json({ respuesta: lista, tipo: "lista_rev", deriva: "no", abierto: "si", enviar: "si", menu: "no", modelo: "-", ultimo: "lista_rev" });
+      }
+    } catch (e) { console.error("ver lista:", e); }
+  }
+
   try {
     const r0 = await responder(q, new Date(), previo, { ultimo, modelo: modeloPrevio, contacto });
     const { registro, ...respuesta } = marcaActual() === "usados" ? await adaptarUsados(r0) : r0;
