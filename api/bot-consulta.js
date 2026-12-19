@@ -134,6 +134,7 @@ async function atender(req, res) {
         registrarConsulta(respuesta, registro, q, contacto, nombre),
         etiquetarAvisar(contacto, respuesta, registro),
         avisarCanje(contacto, respuesta, registro),
+        respuesta.tipo === "sorteo" && contacto && hayManychat() ? Promise.race([ponerEtiqueta(contacto, "Sorteo"), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}) : null,
       ]);
     }
     return res.status(200).json(respuesta);
@@ -231,6 +232,11 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   if (texto.length <= 60 && /\b(voy desde|voy para (alla|ahi)|voy en camino|en camino|ya salgo|salgo para|estoy yendo|estoy llegando|llego en|llegando)\b/.test(texto)) {
     return salida("llegada", "¡Te esperamos! Cuando llegues, tocá el timbre negro.", abierto);
+  }
+
+  // Sorteo de fin de año: "SORTEO" (o "quiero participar") anota al contacto.
+  if (texto.length <= 80 && /\b(sorteo|sortean|sorteos|quiero participar|participo|participar)\b/.test(texto)) {
+    return salida(ahora.getTime() < SORTEO.hasta ? "sorteo" : "sorteo_fin", ahora.getTime() < SORTEO.hasta ? mensajeSorteo() : SORTEO_TERMINADO, abierto);
   }
 
   if (/\b(person\w*|perosna|presona|pesona|humano|humana|asesor\w*|vendedor\w*|operador\w*|juan|atienda|atiende alguien|hablar con alguien|hablo con|sos (un )?bot|sos juan|atendiendo vos)\b/.test(texto)) {
@@ -520,6 +526,7 @@ export function textoUsados(t) {
 
 // Adapta la respuesta y, si buscó un modelo que solo hay nuevo, le pasa el contacto de Dr.iPhone.
 async function adaptarUsados(r) {
+  if (String(r.tipo || "").startsWith("sorteo")) return r; // el sorteo es igual en las dos cuentas
   const out = { ...r, respuesta: textoUsados(r.respuesta) };
   const clave = r.registro && !r.registro.canje ? r.modelo : "";
   if (clave && clave !== "-" && r.registro?.stock !== "Sí") {
@@ -1052,7 +1059,22 @@ export function estaAbierto(fecha) {
   return false;
 }
 
+// Sorteo de fin de año (AirPods 4). Se participa siguiendo las dos cuentas y escribiendo SORTEO.
+export const SORTEO = {
+  hasta: Date.UTC(2027, 0, 1, 3, 0), // 31/12/2026 23:59 de Argentina
+  premio: "unos AirPods 4 nuevos y sellados",
+  cuentas: process.env.SORTEO_CUENTAS || "@iphoneusados.nqn y a Dr.iPhone",
+  cuando: "el sábado 2/1 en vivo por Instagram",
+  bases: process.env.SORTEO_BASES || "iphoneusados-nqn.vercel.app/sorteo.html",
+};
+function mensajeSorteo() {
+  return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga, seguí en Instagram a ${SORTEO.cuentas}.\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
+}
+const SORTEO_TERMINADO = "El sorteo de fin de año ya terminó 🙌 ¡Gracias por participar! Atentos a Instagram para el próximo.";
+
 const MOTIVOS = {
+  sorteo: "Sorteo",
+  sorteo_fin: "Sorteo (cerrado)",
   saludo: "Saludo",
   producto: "Consulta de producto",
   sin_resultado: "Consulta de producto",
@@ -1145,7 +1167,7 @@ async function escribirRegistro(respuesta, registro, mensaje, contacto = "", nom
     registro?.stock || "",
     respuesta.deriva === "si" ? "Sí" : "No",
     respuesta.abierto === "si" ? "Abierto" : "Cerrado",
-    noEntendido ? textoSeguro(mensaje.slice(0, 120)) : registro?.canje ? textoSeguro(mensaje.slice(0, 300)) : "",
+    respuesta.tipo === "sorteo" ? (respuesta.tel || "") : noEntendido ? textoSeguro(mensaje.slice(0, 120)) : registro?.canje ? textoSeguro(mensaje.slice(0, 300)) : "",
     // I: id del contacto en ManyChat (no el teléfono), para avisos y seguimiento.
     registro?.canje ? registro.contacto : contacto,
     // J: lo que buscó, en el formato del contexto (i=16;cap=128gb), para cruzarlo con el stock.
