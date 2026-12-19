@@ -1072,16 +1072,16 @@ export function estaAbierto(fecha) {
 
 // Sorteo de fin de año (AirPods 4). Se participa siguiendo las dos cuentas y escribiendo SORTEO.
 export const SORTEO = {
-  // En standby hasta que el WhatsApp de usados esté activo. Para lanzarlo: SORTEO_ACTIVO=si en Vercel (o true acá).
-  activo: process.env.SORTEO_ACTIVO === "si",
+  // Activo desde el 19/12. Para pausarlo: SORTEO_ACTIVO=no en Vercel.
+  activo: process.env.SORTEO_ACTIVO !== "no",
   hasta: Date.UTC(2027, 0, 1, 3, 0), // 31/12/2026 23:59 de Argentina
-  premio: "unos AirPods 4 nuevos y sellados",
-  cuentas: process.env.SORTEO_CUENTAS || "@iphoneusados.nqn y a Dr.iPhone",
+  premio: "AirPods 4 nuevos y sellados",
+  cuentas: process.env.SORTEO_CUENTAS || "@iphoneusados.nqn y @dr.iphoneneuquen",
   cuando: "el sábado 2/1 en vivo por Instagram",
   bases: process.env.SORTEO_BASES || "www.iphoneneuquen.com/sorteo",
 };
 function mensajeSorteo() {
-  return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga, seguí en Instagram a ${SORTEO.cuentas}.\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
+  return `¡Listo, ya estás participando del sorteo de ${SORTEO.premio}! 🎁\n\nPara que tu participación valga, seguí en Instagram a ${SORTEO.cuentas}.\n\n🔥 Cada 1.000 seguidores nuevos de @iphoneusados.nqn sumamos otros AirPods 4 al sorteo. ¡Compartilo!\n\n📅 Participás hasta el 31/12 y sorteamos ${SORTEO.cuando}. Si ganás, te escribimos a este número.\n\nBases y condiciones: ${SORTEO.bases}\n\n¡Suerte! 🍀`;
 }
 const SORTEO_TERMINADO = "El sorteo de fin de año ya terminó 🙌 ¡Gracias por participar! Atentos a Instagram para el próximo.";
 
