@@ -16,6 +16,10 @@
       "dest": "/api/$1"
     },
     {
+      "src": "/(robots\\.txt|sitemap\\.xml|seo-productos\\.js)",
+      "dest": "/$1"
+    },
+    {
       "src": "/images/(.*)",
       "dest": "/images/$1"
     },

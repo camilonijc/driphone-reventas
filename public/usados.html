@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Dr.iPhone — iPhones Usados Neuquén</title>
-<meta name="description" content="iPhones usados verificados en Neuquén. Batería revisada, garantía de funcionamiento."/>
+<title>iPhone usados en Neuquén con batería revisada | Dr.iPhone</title>
+<meta name="description" content="iPhone usados revisados en Neuquén Capital, con el porcentaje real de batería de cada equipo y precios en dólares o pesos. Tomamos tu iPhone en parte de pago."/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -101,6 +101,16 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
 @media(min-width:600px){.info-grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:430px){.nav{padding:12px 14px}.nav-r{gap:4px;flex-wrap:nowrap}.nb{padding:6px 9px}.logo-tag{display:none}}
 </style>
+<link rel="canonical" href="https://www.iphoneneuquen.com/usados"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Dr.iPhone"/>
+<meta property="og:locale" content="es_AR"/>
+<meta property="og:title" content="iPhone usados en Neuquén con batería revisada | Dr.iPhone"/>
+<meta property="og:description" content="iPhone usados revisados en Neuquén Capital, con el porcentaje real de batería de cada equipo y precios en dólares o pesos. Tomamos tu iPhone en parte de pago."/>
+<meta property="og:url" content="https://www.iphoneneuquen.com/usados"/>
+<meta property="og:image" content="https://www.iphoneneuquen.com/images/og-driphone.jpg"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<script src="/seo-productos.js"></script>
 </head>
 <body>
 
@@ -186,6 +196,7 @@ async function loadItems() {
   buildStats();
   buildFilters();
   renderList();
+  if (window.seoProductos) seoProductos(items, true, "/usados");
 }
 
 function buildStats() {

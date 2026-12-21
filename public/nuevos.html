@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Dr.iPhone — Productos Nuevos Neuquén</title>
-<meta name="description" content="iPhones nuevos sellados en Neuquén. iPhone, Samsung, iPad, AirPods, Apple Watch, MacBook. Garantía oficial Apple 12 meses."/>
+<title>iPhone nuevos sellados en Neuquén: precios de hoy | Dr.iPhone</title>
+<meta name="description" content="Precios de hoy de iPhone nuevos sellados en Neuquén: iPhone 16, 17, 18 Pro, Samsung, iPad, AirPods, Apple Watch y MacBook. Garantía oficial Apple. Pesos o dólares."/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -133,6 +133,16 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
 }
 @media(max-width:430px){.nav{padding:12px 14px}.nav-r{gap:4px;flex-wrap:nowrap}.nb{padding:6px 9px}.logo-tag{display:none}}
 </style>
+<link rel="canonical" href="https://www.iphoneneuquen.com/nuevos"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Dr.iPhone"/>
+<meta property="og:locale" content="es_AR"/>
+<meta property="og:title" content="iPhone nuevos sellados en Neuquén: precios de hoy | Dr.iPhone"/>
+<meta property="og:description" content="Precios de hoy de iPhone nuevos sellados en Neuquén: iPhone 16, 17, 18 Pro, Samsung, iPad, AirPods, Apple Watch y MacBook. Garantía oficial Apple. Pesos o dólares."/>
+<meta property="og:url" content="https://www.iphoneneuquen.com/nuevos"/>
+<meta property="og:image" content="https://www.iphoneneuquen.com/images/og-driphone.jpg"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<script src="/seo-productos.js"></script>
 </head>
 <body>
 
@@ -241,6 +251,7 @@ async function loadStock() {
   } catch(e) { stock = FALLBACK; }
   buildFilters();
   renderGrid();
+  if (window.seoProductos) seoProductos(stock.filter(function(p){return p.estado_stock==="Disponible";}), false, "/nuevos");
 }
 
 function buildFilters() {
