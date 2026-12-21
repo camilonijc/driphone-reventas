@@ -513,7 +513,7 @@ async function responderDesdeWeb(web, abierto) {
 
 // ===== Cuenta de usados (@iphoneusados.nqn, WhatsApp 299 332-1815) =====
 // Cuando ande el dominio propio, cambiar a "iphoneusadosnqn.com.ar".
-export const WEB_USADOS = process.env.WEB_USADOS || "iphoneusados-nqn.vercel.app";
+export const WEB_USADOS = process.env.WEB_USADOS || "iphoneusadosnqn.com.ar";
 const WA_DRIPHONE = "wa.me/5492993286202";
 
 // Pasa una respuesta del bot de Dr.iPhone al tono y los links de la cuenta de usados.
