@@ -34,6 +34,13 @@ const PIDE_PESOS = /\b(pesos|ars|transferencia|transferir|transferencias|transf)
 // "¿Hay entrega inmediata?", "¿lo tenés para hoy?", "¿está en stock?".
 const PIDE_INMEDIATA = /\b((lo|la|los|las) (tenes|tienen|tiene|tendras|tendran)|sigue(n)? (disponible|disponibles|en stock)|segu(i|is) teniendo|siguen teniendo|(esta|estan) disponibles?|stock disponible|entrega inmediata|inmediat\w*|para (hoy|ya|ahora)|lo (tenes|tienen|tenés) (ya|hoy|ahora|en (el )?local)|(esta|estan|tenes|tienen|hay) (en )?stock|en mano|para retirar|retir(o|arlo|ar) (hoy|ya|ahora)|(lo )?puedo (retirar|pasar a buscar)\w*|disponible (hoy|ya|ahora))\b/;
 // "¿Cuánto sale?", "¿qué precio?": con un modelo consultado antes, se responde ese modelo.
+// Cierre de cada respuesta de producto: se ofrece el turno en vez de "escribí comprar".
+const OFRECE_TURNO = "¿Querés venir a verlo? Respondé *sí* y te paso el link para sacar turno: elegís el día y el horario que te quede cómodo.";
+const OFRECE_TURNO_CERRADO = "Ahora estamos cerrados, pero ya podés dejar reservado tu turno: respondé *sí* y te paso el link para elegir día y horario.";
+// Después de ver un equipo: "si ese", "me interesa", "quiero ese", "lo quiero".
+const INTERES_EN_ESE = /^(si |dale |bueno )?(ese|este|esa|esta|ese mismo|ese me gusta|me gusta ese|quiero ese|quiero este|me interesa|me interesan|me interesa ese|me interesa este|me encanta|me sirve ese|ese quiero|ese esta bien)( (me interesa|quiero|dale|gracias|mucho|demasiado|bastante))*$/;
+// Quiere ir al local: "para ir a verlo", "en un rato paso", "mañana lo retiro", "¿puedo ir hoy?".
+const QUIERE_IR = /\b(ir a ver(lo|la|los)?|queria ir|quiero ir|puedo ir|puedo pasar|podria ir|podria pasar|paso (hoy|manana|mas tarde|a la tarde|a la manana|en un rato|despues|el lunes|el sabado)|en un rato paso|mas tarde paso|manana paso|hoy paso|pasar (hoy|manana|a verlo|por el local)|voy (hoy|manana|a la tarde|mas tarde)|ir (hoy|manana|mas temprano)|(manana|hoy) (lo |la )?retiro|lo retiro|retirarlo|pasarlo a buscar|cuando puedo ir|a que hora puedo ir)\b/;
 const PIDE_PRECIO = /\b(precio|precios|cuanto (es|sale|cuesta|vale|esta|seria|saldria)|cuento cuesta|que precio|valor|valores)\b/;
 // Solo "pesos"/"ars" alcanza para retomar el modelo consultado antes ("¿y en pesos?").
 const PESOS_SOLO = /\b(pesos|ars)\b/;
@@ -263,10 +270,20 @@ async function responderSinContexto(q, ahora, previo, extra) {
 
   // Después de ofrecerle el turno: si dice que sí, se manda el link. Si escribe otra
   // cosa, se analiza el mensaje normalmente.
-  if ((previo === "web_turno" || previo === "inmediata" || previo === "ig_usados") && esAfirmativo(texto)) {
+  const ofrecioEquipo = ["web_turno", "inmediata", "ig_usados", "producto"].includes(previo);
+  const vioEquipo = ofrecioEquipo || Boolean(leerContexto(extra.modelo) && !String(previo).startsWith("canje"));
+  if ((ofrecioEquipo && esAfirmativo(texto)) || (vioEquipo && INTERES_EN_ESE.test(texto.replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim()))) {
     return salida("comprar", `${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
   }
-  if ((previo === "web_turno" || previo === "inmediata" || previo === "ig_usados") && esNegativo(texto)) {
+  // "Me interesa" o "sí" sin un equipo de referencia: se pregunta el modelo.
+  const textoPlano = texto.replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  if (!vioEquipo && ["", "-", "saludo", "sin_resultado", "pide_modelo"].includes(previo || "") && (INTERES_EN_ESE.test(textoPlano) || esAfirmativo(texto))) {
+    return salida("pide_modelo", `¡Dale! ¿Qué modelo te interesa? Escribime el modelo (por ejemplo *iPhone 17 256GB*) y te confirmo precio y disponibilidad.\n\n${VER_WEB}`, abierto);
+  }
+  if (texto.length <= 90 && QUIERE_IR.test(texto) && !esConsultaCanje(texto) && !/\b(cambi\w*|canje|permuta|entregar mi|dejar mi)\b/.test(texto)) {
+    return salida("comprar", `¡Dale! ${turnoCompra(extra.contacto)}\n\n${siguePersona(abierto)}`, abierto, true);
+  }
+  if (ofrecioEquipo && esNegativo(texto)) {
     return { ...salida("cierre", "", abierto), enviar: "no" };
   }
 
@@ -418,11 +435,10 @@ async function responderSinContexto(q, ahora, previo, extra) {
   const { nuevos, usados } = await leerStock();
   const resultado = salida(...respuestaProducto(consulta, nuevos, usados), abierto);
   const registro = datosProducto(consulta, resultado);
-  // Fuera de horario, si el equipo está, se ofrece dejar el turno reservado (responde "sí").
-  if (!abierto && resultado.tipo === "producto" && (registro.stock === "Sí" || registro.stock === "Solo usado")) {
+  // Si el equipo está, se ofrece el turno (responde "sí"). Fuera de horario, se ofrece dejarlo reservado.
+  if (resultado.tipo === "producto" && ["Sí", "Solo usado", "Parcial"].includes(registro.stock)) {
     resultado.tipo = "inmediata";
-    resultado.respuesta = resultado.respuesta.replace(/Para seguir, escribí \*comprar\* o \*persona\*\.$/,
-      "Ahora estamos cerrados, pero ya podés reservar tu turno para venir a buscarlo: respondé *sí* y te paso el link.");
+    if (!abierto) resultado.respuesta = resultado.respuesta.replace(OFRECE_TURNO, OFRECE_TURNO_CERRADO);
   }
   return { ...resultado, modelo: contextoDe(consulta), registro };
 }
@@ -922,8 +938,8 @@ function armarLista(filas, pesos = false) {
   lineas.push("");
   if (ocultos) lineas.push(`Hay ${ocultos} opciones más en ${WEB}.`);
   lineas.push(pesos
-    ? "Dólares: solo en efectivo. Pesos: efectivo o transferencia. Para seguir, escribí *comprar* o *persona*."
-    : "Precios en USD, en efectivo. Para seguir, escribí *comprar* o *persona*.");
+    ? `Dólares: solo en efectivo. Pesos: efectivo o transferencia.\n\n${OFRECE_TURNO}`
+    : `Precios en USD, en efectivo.\n\n${OFRECE_TURNO}`);
   return lineas.join("\n");
 }
 
