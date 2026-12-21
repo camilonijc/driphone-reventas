@@ -16,7 +16,7 @@
       "dest": "/api/$1"
     },
     {
-      "src": "/(robots\\.txt|sitemap\\.xml|seo-productos\\.js)",
+      "src": "/(robots\\.txt|sitemap\\.xml|seo-productos\\.js|google[0-9a-f]+\\.html)",
       "dest": "/$1"
     },
     {
