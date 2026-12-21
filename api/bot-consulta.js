@@ -796,7 +796,8 @@ function respuestaIphone(consulta, nuevos, usados) {
     if (!usadosDisp.length) return ["producto", lista];
     const extra = `También tenemos ${usadosDisp.length === 1 ? "1 usado" : `${usadosDisp.length} usados`} de ese modelo: www.iphoneneuquen.com/usados`;
     const lineas = lista.split("\n");
-    lineas.splice(lineas.length - 1, 0, extra);
+    const i = lineas.findIndex((l) => /^(Precios en USD|Dólares:)/.test(l));
+    lineas.splice(i >= 0 ? i : lineas.length - 1, 0, extra, "");
     return ["producto", lineas.join("\n")];
   }
   if (usadosDisp.length) {
