@@ -60,7 +60,9 @@ const SIN_AVISO_MEDIA = new Set(["media", "canje_media", "humano", "canje_recibi
 export const turnoCompra = (contacto) => `Para sacar tu turno podés hacerlo desde este link:
 https://calendly.com/driphoneneuquen/compra-directa${contacto ? `?utm_content=${contacto}` : ""}
 
-En caso de encontrarse ocupado el horario, consultar para un sobreturno. Normalmente no hay inconvenientes.`;
+En caso de encontrarse ocupado el horario, consultar para un sobreturno. Normalmente no hay inconvenientes.
+
+⚠️ *Importante:* sacar el turno *no te guarda el equipo*. La única forma de reservarlo es dejando una *seña* antes de venir. Si querés señarlo, escribí *persona*.`;
 
 const PASE_INFORMACION = `📲 ¿Venís a hacer un canje y querés que te pasemos la información al equipo nuevo?
 
