@@ -4,13 +4,13 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Comparador de iPhone: diferencias entre modelos | Dr.iPhone Neuquén</title>
-<meta name="description" content="Compará iPhone 13, 14, 15, 16, 16E, 17, 17 Pro, 18 Pro, 18 Pro Max y Duo lado a lado: pantalla, chip, cámaras, batería y precio de hoy en Dr.iPhone Neuquén."/>
+<meta name="description" content="Compará iPhone 13, 14, 15, 16, 16E, 17, 17 Pro, 18 Pro, 18 Pro Max y Duo lado a lado: pantalla, chip, cámaras, batería y más, en Dr.iPhone Neuquén."/>
 <link rel="canonical" href="https://www.iphoneneuquen.com/comparar"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Dr.iPhone"/>
 <meta property="og:locale" content="es_AR"/>
 <meta property="og:title" content="Comparador de iPhone | Dr.iPhone Neuquén"/>
-<meta property="og:description" content="Elegí dos o tres iPhone y mirá las diferencias lado a lado, con el precio de hoy."/>
+<meta property="og:description" content="Elegí dos o tres iPhone y mirá las diferencias lado a lado."/>
 <meta property="og:url" content="https://www.iphoneneuquen.com/comparar"/>
 <meta property="og:image" content="https://www.iphoneneuquen.com/images/og-driphone.jpg"/>
 <meta name="twitter:card" content="summary_large_image"/>
@@ -80,14 +80,14 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
 <div class="hero">
   <div class="hero-eyebrow">Comparador de iPhone</div>
   <h1>¿Cuál te conviene?</h1>
-  <p>Elegí los modelos y mirá las diferencias lado a lado. Abajo de todo ves el precio de hoy en Dr.iPhone, nuevo o usado.</p>
+  <p>Elegí los modelos y mirá las diferencias lado a lado. Si te gusta uno, consultanos por WhatsApp.</p>
 </div>
 
 <div class="content">
   <div class="pop" id="pop"></div>
   <div class="table" id="tabla"></div>
   <button class="add" id="add" onclick="agregar()">+ Agregar otro modelo</button>
-  <p class="nota">Datos técnicos oficiales de Apple. La batería es la duración de reproducción de video que informa Apple. Precios en USD, en efectivo; se actualizan con el stock del día.</p>
+  <p class="nota">Datos técnicos oficiales de Apple. La batería es la duración de reproducción de video que informa Apple.</p>
 </div>
 
 <footer>
@@ -144,14 +144,6 @@ const FILAS = [
 
 const POPULARES = [["17","17pro"],["17pro","18pro"],["16e","17"],["18pro","18promax"],["15","16"],["13","15"],["18promax","duo"]];
 
-// "17 ProMax", "18PROMAX", "iPhone 13 Pro Max", "DUO" -> clave del comparador
-function clave(modelo){
-  let t = String(modelo||"").toLowerCase().replace(/iphone/g,"").replace(/\s+/g,"");
-  t = t.replace("pm","promax");
-  return M[t] ? t : null;
-}
-
-let precios = {};
 let sel = [];
 
 function init(){
@@ -161,7 +153,6 @@ function init(){
   document.getElementById("pop").innerHTML = `<span>Populares:</span>` + POPULARES.map(([a,b]) =>
     `<button class="chip" onclick="usar('${a}','${b}')">${M[a].n.replace("iPhone ","")} vs ${M[b].n.replace("iPhone ","").replace(" (plegable)","")}</button>`).join("");
   render();
-  cargarPrecios();
 }
 
 function usar(...ks){ sel = ks; render(); window.scrollTo({top:0,behavior:"smooth"}); }
@@ -181,35 +172,15 @@ function render(){
     const distinto = new Set(vals).size > 1;
     h += `<div class="row${distinto?" diff":""}" style="${cols}"><div class="cell lab">${lab}</div>` + vals.map(v => `<div class="cell">${v}</div>`).join("") + `</div>`;
   }
-  h += `<div class="row" style="${cols}"><div class="cell lab">Precio hoy en Dr.iPhone</div>` + sel.map(k => `<div class="cell">${celdaPrecio(k)}</div>`).join("") + `</div>`;
+  h += `<div class="row" style="${cols}">` + sel.map(k => `<div class="cell">${botonWa(k)}</div>`).join("") + `</div>`;
   document.getElementById("tabla").innerHTML = h;
 }
 
-function usd(n){ return "US$ " + Math.round(n).toLocaleString("es-AR"); }
-function celdaPrecio(k){
-  const p = precios[k];
-  if (!p) return `<span class="sin">${cargado ? "Sin stock hoy" : "Cargando…"}</span>` + botonWa(k, false);
-  let t = "";
-  if (p.nuevo) t += `<div class="price">${usd(p.nuevo)}<small>nuevo sellado, desde</small></div>`;
-  if (p.usado) t += `<div class="price" style="margin-top:6px">${usd(p.usado)}<small>usado, desde</small></div>`;
-  return t + botonWa(k, true);
-}
-function botonWa(k, hay){
-  const msg = encodeURIComponent(`Hola Dr.iPhone! 👋 Estoy comparando en la web y me interesa el ${M[k].n.replace(" (plegable)","")}. ${hay ? "¿Qué opciones tienen?" : "¿Les va a entrar?"}`);
+function botonWa(k){
+  const msg = encodeURIComponent(`Hola Dr.iPhone! 👋 Estoy comparando en la web y me interesa el ${M[k].n.replace(" (plegable)","")}. ¿Qué opciones tienen?`);
   return `<a class="wa-btn" href="https://wa.me/5492993286202?text=${msg}" target="_blank">Consultar</a>`;
 }
 
-let cargado = false;
-async function cargarPrecios(){
-  const add = (k, tipo, v) => { if (!k || !(v > 0)) return; precios[k] = precios[k] || {}; if (!precios[k][tipo] || v < precios[k][tipo]) precios[k][tipo] = v; };
-  try {
-    const [n, u] = await Promise.all([fetch("/api/stock-publico").then(r => r.json()), fetch("/api/usados").then(r => r.json())]);
-    (n.items || []).filter(p => (p.categoria || "iPhone") === "iPhone").forEach(p => add(clave(p.modelo), "nuevo", p.precio_usd_publico || p.precio_usd));
-    (u.items || []).filter(p => p.estado_stock === "EN STOCK").forEach(p => add(clave(p.modelo), "usado", p.precio_usd));
-  } catch(e) {}
-  cargado = true;
-  render();
-}
 init();
 </script>
 </body>
