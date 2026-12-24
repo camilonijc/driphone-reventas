@@ -131,7 +131,7 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
   .info-grid{grid-template-columns:repeat(4,1fr)}
   .prices-grid{grid-template-columns:repeat(2,1fr)}
 }
-@media(max-width:430px){.nav{padding:12px 14px}.nav-r{gap:4px;flex-wrap:nowrap}.nb{padding:6px 9px}.logo-tag{display:none}}
+@media(max-width:430px){.nav{padding:12px 14px}.nav-r{gap:4px;flex-wrap:nowrap}.nb{padding:6px 9px}.logo-tag{display:none}.nb-cmp{display:none}}
 </style>
 <link rel="canonical" href="https://www.iphoneneuquen.com/nuevos"/>
 <meta property="og:type" content="website"/>
@@ -154,6 +154,7 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
   <div class="nav-r">
     <a class="nb active" href="/nuevos">Nuevos</a>
     <a class="nb" href="/usados">Usados</a>
+    <a class="nb nb-cmp" href="/comparar">Comparar</a>
     <a class="nb" href="/canje">Canje</a>
     <a class="nb wa" href="https://wa.me/5492993286202?text=Hola%20Dr.iPhone!%20Quiero%20consultar." target="_blank">WhatsApp</a>
   </div>
@@ -188,6 +189,8 @@ footer a{color:rgba(255,255,255,.5);text-decoration:none}
 </div>
 
 <div class="content">
+<a href="/comparar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #e8eef0;border-radius:14px;padding:14px 16px;margin-bottom:16px;text-decoration:none;color:#1a1a1a"><span><strong style="display:block;font-size:14px">¿No sabés cuál elegir?</strong><span style="font-size:12px;color:#555">Compará los iPhone lado a lado, con el precio de hoy</span></span><span style="font-weight:800;color:#536F7A;white-space:nowrap">Comparar →</span></a>
+
   <div class="count-bar" id="count-bar"></div>
   <div id="product-grid"><div class="loading"><div class="spinner"></div><br>Cargando productos...</div></div>
 

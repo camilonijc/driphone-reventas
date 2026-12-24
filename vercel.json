@@ -28,6 +28,10 @@
       "dest": "/admin.html"
     },
     {
+      "src": "/comparar",
+      "dest": "/comparar.html"
+    },
+    {
       "src": "/usados",
       "dest": "/usados.html"
     },
