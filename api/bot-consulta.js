@@ -825,8 +825,25 @@ function respuestaIphone(consulta, nuevos, usados) {
   return ["sin_resultado", `${intro} Entran usados todas las semanas: mirá www.iphoneneuquen.com/usados.\n\n${AVISO_PERSONA}`];
 }
 
+// Apple no lanzó el iPhone 18 base (solo 18 Pro y 18 Pro Max): a quien pregunta por el
+// "18" se le pasan esos dos en vez de decirle que no hay.
+const SIN_MODELO_BASE = { "18": ["18pro", "18promax"] };
+
+function respuestaSinBase(consulta, nuevos, usados) {
+  const claves = SIN_MODELO_BASE[consulta.iphone];
+  const filas = [...(consulta.pideUsados ? [] : nuevos.filter(esIphone)), ...(consulta.pideNuevos ? [] : usados)]
+    .filter((f) => claves.includes(claveFila(f)) && f.disponible);
+  const exactas = filas.filter((f) => coincideCapacidad(f, consulta) && coincideColor(f, consulta));
+  const intro = `Apple todavía no sacó el iPhone ${consulta.iphone} "común": por ahora salieron el *iPhone ${consulta.iphone} Pro* y el *iPhone ${consulta.iphone} Pro Max*.`;
+  if (filas.length) {
+    return ["producto", `${intro} Esto es lo que tenemos:\n\n${armarLista(exactas.length ? exactas : filas, consulta.pesos)}`];
+  }
+  return ["sin_resultado", `${intro} Ahora no tenemos ninguno de los dos disponible. Podés ver todo el catálogo en ${WEB}.\n\n${AVISO_PERSONA}`];
+}
+
 function respuestaProducto(consulta, nuevos, usados) {
-  if (consulta.iphone && !consulta.pideUsados && !consulta.bateria && !consulta.pideNuevos) {
+  if (SIN_MODELO_BASE[consulta.iphone]) return respuestaSinBase(consulta, nuevos, usados);
+  if (consulta.iphone &&!consulta.pideUsados && !consulta.bateria && !consulta.pideNuevos) {
     return respuestaIphone(consulta, nuevos, usados);
   }
   let candidatosNuevos = consulta.pideUsados || consulta.bateria ? [] : nuevos;
